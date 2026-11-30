@@ -17,7 +17,7 @@
  *   instance is a tap on the field away). STRAFE_DEFAULT_INSTANCE overrides it for a build of
  *   your own; set it to an empty string for no default.
  */
-const DEFAULT_PUSH_GATEWAY = 'https://push.strafe.chat';
+const DEFAULT_PUSH_GATEWAY = 'https://app.strafe.chat/push';
 const DEFAULT_INSTANCE = 'app.strafe.chat';
 
 function fcmConfig() {

@@ -11,7 +11,7 @@
 #   profiles, which this workflow does not hold.
 #
 # Push notifications: the gateway the build registers with comes from the PUSH_GATEWAY
-# repository variable (default https://push.strafe.chat), and Android gets Firebase only when
+# repository variable (default https://app.strafe.chat/push), and Android gets Firebase only when
 # the STRAFE_FCM_* variables are set (otherwise it is a UnifiedPush-only, Google-free build).
 # See docs/PUSH.md in StrafeChat/deploy.
 name: Build apps

@@ -15,7 +15,7 @@ export const ENABLED_KEY = 'strafe.push.enabled';
 export const TRANSPORT_KEY = 'strafe.push.transport';
 
 /** The gateway the published app build registers with; app.config.js's `extra.pushGateway`. */
-export const DEFAULT_PUSH_GATEWAY = 'https://push.strafe.chat';
+export const DEFAULT_PUSH_GATEWAY = 'https://app.strafe.chat/push';
 
 /**
  * Android's transport choice. `auto`: Firebase when this build and device have it, else the
