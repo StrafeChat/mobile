@@ -1,0 +1,22 @@
+<p>Strafe is a free and open-source chat platform: spaces with rooms, roles and moderation tools, private messages, voice and video calls. Nobody owns all of it - anyone can run an instance, and instances talk to each other.</p>
+
+<p><b>Private by default</b></p>
+<ul>
+<li>Private messages and group chats are end-to-end encrypted (Olm and Megolm double ratchets). Rooms in a space can turn encryption on too.</li>
+<li>Voice and video calls are always end-to-end encrypted, with noise suppression that runs on your phone.</li>
+<li>Back up your encryption keys with a recovery code that only you hold.</li>
+<li>No ads, no trackers, no analytics.</li>
+</ul>
+
+<p><b>Your server, or anyone's</b></p>
+<ul>
+<li>Sign in to any Strafe instance, or several at once, and switch between accounts.</li>
+<li>Instances federate: join a space on another instance with your own account.</li>
+<li>Run your own instance - the whole stack is open source and self-hostable.</li>
+</ul>
+
+<p><b>Notifications without Google</b></p>
+<p>This version contains no Google software. Notifications arrive through UnifiedPush: install a distributor such as ntfy, and Strafe uses it automatically. Your instance encrypts every notification for your phone, so the push server only ever sees ciphertext; in encrypted conversations a notification says who wrote where, never what. Without a distributor you still get notifications while the app is open.</p>
+
+<p><b>Made for you to adjust</b></p>
+<p>Themes, text size, reduced motion and saturation, notification preferences, and more.</p>

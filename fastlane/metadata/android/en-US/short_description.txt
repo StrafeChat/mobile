@@ -1,0 +1,1 @@
+Chat in spaces and rooms, with end-to-end encrypted messages and calls

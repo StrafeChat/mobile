@@ -1,0 +1,57 @@
+# DRAFT of metadata/chat.strafe.mobile.yml for gitlab.com/fdroid/fdroiddata - not yet built by
+# fdroidserver. README.md (beside this file) has what is settled, what is not, and how to submit.
+Categories:
+  - Messaging
+  - Voice & Video Chat
+License: GPL-3.0-only
+AuthorName: StrafeChat
+WebSite: https://strafe.chat
+SourceCode: https://github.com/StrafeChat/mobile
+IssueTracker: https://github.com/StrafeChat/mobile/issues
+Changelog: https://github.com/StrafeChat/mobile/releases
+
+AutoName: Strafe
+
+RepoType: git
+Repo: https://github.com/StrafeChat/mobile.git
+
+Builds:
+  # The first release with foss-stubs, buildFromSource and STRAFE_ANDROID_UNSIGNED (after 0.5.0).
+  - versionName: 0.5.1
+    versionCode: 13
+    commit: v0.5.1
+    submodules: true
+    sudo:
+      - apt-get update
+      - apt-get install -y nodejs npm cmake ninja-build
+    output: android/app/build/outputs/apk/release/app-release-unsigned.apk
+    srclibs:
+      # TODO: the Hermes tag that matches node_modules/hermes-compiler's version.
+      - hermes@TODO
+      # The engine @matrix-org/matrix-sdk-crypto-wasm 18.9.0 ships prebuilt.
+      - matrix-sdk-crypto-wasm@v18.9.0
+    prebuild:
+      # Dependencies without their install scripts: postinstall copies the crypto engine into
+      # the app, which must first be rebuilt from source below.
+      - npm ci --ignore-scripts
+      # TODO: build hermesc from $$hermes$$ and the crypto engine from $$matrix-sdk-crypto-wasm$$
+      # (wasm-pack), replacing node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg/ with the
+      # result, and point the app at the built hermesc (react { hermesCommand } in
+      # android/app/build.gradle).
+      - npm run postinstall
+      # foss: no Firebase or other non-free Google library, at compile time either (foss-stubs/).
+      - STRAFE_DISTRIBUTION=foss npx expo prebuild --platform android --no-install
+    scandelete:
+      # Prebuilt binaries the build does not use once the steps above have run: Expo's
+      # precompiled modules (package.json builds them from source), hermesc for other
+      # platforms, gradle wrappers of libraries, linters' native bindings.
+      - node_modules
+    build:
+      - cd android
+      - STRAFE_ANDROID_UNSIGNED=1 gradle assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+    ndk: r27b
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 0.5.1
+CurrentVersionCode: 13

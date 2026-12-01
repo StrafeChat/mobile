@@ -5,6 +5,8 @@ const {
   setDistributionProperty,
   setFcmService,
   removeGoogleHooks,
+  applyStubsProject,
+  STUBBED_MODULES,
   GOOGLE_GROUPS,
 } = require('../withStrafePushAndroid');
 
@@ -40,11 +42,25 @@ describe('withStrafePushAndroid distributions', () => {
     expect(play).toContainEqual(base[0]);
   });
 
-  it('keeps every Google library out when the property says foss', () => {
+  it('keeps every Google library out of every project when the property says foss', () => {
     const out = applyDistribution(GENERATED);
     expect(out).toContain("if (findProperty('strafe.distribution') == 'foss')");
+    expect(out).toMatch(/allprojects \{\s*configurations\.configureEach \{/);
     for (const group of GOOGLE_GROUPS) expect(out).toContain(`exclude group: '${group}'`);
+    // The two Expo modules written against them compile against the stubs instead.
+    for (const m of STUBBED_MODULES) expect(out).toContain(`'${m}'`);
+    expect(out).toContain("p.dependencies.add('compileOnly', p.project(':foss-stubs'))");
     expect(applyDistribution(out)).toBe(out);
+    expect(out.match(/strafe: foss \{/g)).toHaveLength(1);
+  });
+
+  it('includes foss-stubs in the settings of a foss build only', () => {
+    const settings = "rootProject.name = 'Strafe'\ninclude ':app'\n";
+    const out = applyStubsProject(settings);
+    expect(out).toContain("providers.gradleProperty('strafe.distribution').getOrNull() == 'foss'");
+    expect(out).toContain("project(':foss-stubs').projectDir = new File(rootDir, '../foss-stubs')");
+    expect(out.startsWith(settings.trimEnd())).toBe(true);
+    expect(applyStubsProject(out)).toBe(out);
   });
 
   it('declares the FCM service for play only, and switches cleanly', () => {

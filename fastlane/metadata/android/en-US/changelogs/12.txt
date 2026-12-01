@@ -1,0 +1,1 @@
+First version without Google software: notifications arrive through a UnifiedPush distributor such as ntfy, picked automatically, with the same encrypted notifications, Mark as read and Reply. With no distributor installed, Settings → Notifications links to where to get one.

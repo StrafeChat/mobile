@@ -8,7 +8,8 @@
  *   STRAFE_ANDROID_KEY_PASSWORD       the key's password (defaults to the keystore password)
  *
  * Without them a release build is signed with the debug key, as the generated project does:
- * fine to sideload and test, not for a store. The variables are read by Gradle when it runs,
+ * fine to sideload and test, not for a store. With STRAFE_ANDROID_UNSIGNED set it is not signed
+ * at all (app-release-unsigned.apk), for a store that signs what it builds, such as F-Droid. The variables are read by Gradle when it runs,
  * not at prebuild, so no secret is ever written into the generated android/ project.
  *
  * Usage in app.json: "plugins": ["./plugins/withReleaseSigning"]
@@ -37,7 +38,7 @@ function applySigning(gradle) {
   const releaseType = /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/;
   const withType = withConfig.replace(
     releaseType,
-    "$1signingConfig System.getenv('STRAFE_ANDROID_KEYSTORE') ? signingConfigs.release : signingConfigs.debug",
+    "$1signingConfig System.getenv('STRAFE_ANDROID_UNSIGNED') ? null : (System.getenv('STRAFE_ANDROID_KEYSTORE') ? signingConfigs.release : signingConfigs.debug)",
   );
   if (withType === withConfig) throw new Error('withReleaseSigning: could not find the release build type in app/build.gradle');
   return withType;

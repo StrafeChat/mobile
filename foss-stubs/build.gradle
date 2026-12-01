@@ -1,0 +1,18 @@
+// Compile-time stand-ins for the Google APIs two Expo modules are written against, so the foss
+// distribution builds from source without any non-free library (see README.md). Never packaged:
+// the app reaches it only as `compileOnly` (plugins/withStrafePushAndroid.js).
+plugins {
+  id 'com.android.library'
+}
+
+android {
+  namespace 'chat.strafe.fossstubs'
+  compileSdk rootProject.ext.compileSdkVersion
+  defaultConfig {
+    minSdk rootProject.ext.minSdkVersion
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}

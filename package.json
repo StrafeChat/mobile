@@ -112,6 +112,13 @@
       "exclude": [
         "react-native-screens"
       ]
+    },
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          ".*"
+        ]
+      }
     }
   }
 }

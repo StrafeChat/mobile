@@ -29,13 +29,15 @@
  *   FCM - UnifiedPush only. One JSON string rather than one meta-data per value: aapt turns
  *   numeric-looking values (the sender id) into integers, which Bundle.getString() then can't
  *   read;
- * - foss only (app/build.gradle): keeps every non-free Google library out of the app -
- *   firebase, play-services and the datatransport they use, and the Play Install Referrer.
- *   The module doesn't ask for any of them. expo-notifications asks for firebase-messaging
- *   (for remote push through Expo, which Android never uses here) and expo-application for
- *   the install referrer (the app only reads its version constants); nothing else does.
- *   Their classes that name these are never reached; proguard-foss.pro in the module keeps a
- *   minified build quiet about them;
+ * - foss only (build.gradle, settings.gradle): keeps every non-free Google library out of the
+ *   build, at compile time as well - firebase, play-services and the datatransport they use,
+ *   and the Play Install Referrer - so it builds from source with free software only (as
+ *   F-Droid does). The module doesn't ask for any of them. expo-notifications asks for
+ *   firebase-messaging (for remote push through Expo, which Android never uses here) and
+ *   expo-application for the install referrer (the app only reads its version constants);
+ *   nothing else does. Those two compile against foss-stubs instead (`compileOnly`, never
+ *   packaged; see foss-stubs/README.md), and their code that names these is never reached;
+ *   proguard-foss.pro in the module keeps a minified build quiet about it;
  * - foss only (manifest): leaves out what names Google services without their code -
  *   expo-image-picker's Play-services photo-picker backport hook (Android's own picker is used)
  *   and the Firebase notification-colour meta-data expo-notifications writes.
@@ -45,7 +47,14 @@
  *
  * Usage in app.json: "plugins": ["./plugins/withStrafePushAndroid"]
  */
-const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
+const {
+  AndroidConfig,
+  withAndroidManifest,
+  withAppBuildGradle,
+  withGradleProperties,
+  withProjectBuildGradle,
+  withSettingsGradle,
+} = require('expo/config-plugins');
 
 const FCM_META_DATA = 'chat.strafe.push.fcm';
 const FCM_SERVICE = 'chat.strafe.push.StrafeFirebaseMessagingService';
@@ -149,21 +158,50 @@ function setDistributionProperty(properties, distribution) {
   return [...rest, { type: 'property', key: DISTRIBUTION_PROPERTY, value: distribution }];
 }
 
-/** app/build.gradle with the foss exclusions, read from gradle.properties at build time (idempotent). */
-function applyDistribution(gradle) {
-  const clean = gradle.replace(/\n*\/\/ strafe: foss \{[\s\S]*?\/\/ strafe: foss \}\n?/, '\n');
-  const excludes = GOOGLE_GROUPS.map((g) => `        exclude group: '${g}'`).join('\n');
-  return `${clean.replace(/\n*$/, '')}
+const FOSS_BLOCK = /\n*\/\/ strafe: foss \{[\s\S]*?\/\/ strafe: foss \}\n?/;
+/** The Expo modules that compile against foss-stubs in a foss build. */
+const STUBBED_MODULES = ['expo-notifications', 'expo-application'];
 
-// strafe: foss {
-// No non-free Google library in the foss distribution (plugins/withStrafePushAndroid.js).
-if (findProperty('${DISTRIBUTION_PROPERTY}') == 'foss') {
-    configurations.configureEach {
-${excludes}
-    }
+/** `contents` with `block` as its (only) foss block at the end (idempotent). */
+function withFossBlock(contents, block) {
+  const clean = contents.replace(FOSS_BLOCK, '\n').replace(/\n*$/, '');
+  return block ? `${clean}\n\n// strafe: foss {\n${block}\n// strafe: foss }\n` : `${clean}\n`;
 }
-// strafe: foss }
-`;
+
+/** The root build.gradle: the foss exclusions, everywhere, and the stubs for the two modules. */
+function applyDistribution(gradle) {
+  const excludes = GOOGLE_GROUPS.map((g) => `            exclude group: '${g}'`).join('\n');
+  const modules = STUBBED_MODULES.map((m) => `'${m}'`).join(', ');
+  return withFossBlock(
+    gradle,
+    `// No non-free Google library in the foss distribution, at compile time either
+// (plugins/withStrafePushAndroid.js, foss-stubs/README.md).
+if (findProperty('${DISTRIBUTION_PROPERTY}') == 'foss') {
+    allprojects {
+        configurations.configureEach {
+${excludes}
+        }
+    }
+    subprojects { p ->
+        if (p.name in [${modules}]) {
+            p.plugins.withId('com.android.library') {
+                p.dependencies.add('compileOnly', p.project(':foss-stubs'))
+            }
+        }
+    }
+}`,
+  );
+}
+
+/** settings.gradle: include foss-stubs in a foss build (idempotent). */
+function applyStubsProject(settings) {
+  return withFossBlock(
+    settings,
+    `if (providers.gradleProperty('${DISTRIBUTION_PROPERTY}').getOrNull() == 'foss') {
+    include ':foss-stubs'
+    project(':foss-stubs').projectDir = new File(rootDir, '../foss-stubs')
+}`,
+  );
 }
 
 const withStrafePushAndroid = (config) => {
@@ -181,9 +219,19 @@ const withStrafePushAndroid = (config) => {
     removeGoogleHooks(cfg.modResults, !play);
     return cfg;
   });
-  return withAppBuildGradle(config, (cfg) => {
-    if (cfg.modResults.language !== 'groovy') throw new Error('withStrafePushAndroid: expected a Groovy app/build.gradle');
+  config = withProjectBuildGradle(config, (cfg) => {
+    if (cfg.modResults.language !== 'groovy') throw new Error('withStrafePushAndroid: expected a Groovy build.gradle');
     cfg.modResults.contents = applyDistribution(cfg.modResults.contents);
+    return cfg;
+  });
+  config = withSettingsGradle(config, (cfg) => {
+    if (cfg.modResults.language !== 'groovy') throw new Error('withStrafePushAndroid: expected a Groovy settings.gradle');
+    cfg.modResults.contents = applyStubsProject(cfg.modResults.contents);
+    return cfg;
+  });
+  // Earlier versions of this plugin put the exclusions in app/build.gradle.
+  return withAppBuildGradle(config, (cfg) => {
+    cfg.modResults.contents = withFossBlock(cfg.modResults.contents, null);
     return cfg;
   });
 };
@@ -196,6 +244,8 @@ module.exports.setFcmService = setFcmService;
 module.exports.removeGoogleHooks = removeGoogleHooks;
 module.exports.setDistributionProperty = setDistributionProperty;
 module.exports.applyDistribution = applyDistribution;
+module.exports.applyStubsProject = applyStubsProject;
+module.exports.STUBBED_MODULES = STUBBED_MODULES;
 module.exports.distributionOf = distributionOf;
 module.exports.GOOGLE_GROUPS = GOOGLE_GROUPS;
 module.exports.REMOVED_SERVICES = REMOVED_SERVICES;
