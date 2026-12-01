@@ -1,5 +1,5 @@
-# DRAFT of metadata/chat.strafe.mobile.yml for gitlab.com/fdroid/fdroiddata - not yet built by
-# fdroidserver. README.md (beside this file) has what is settled, what is not, and how to submit.
+# Draft of metadata/chat.strafe.mobile.yml for gitlab.com/fdroid/fdroiddata. README.md (beside
+# this file) explains each step and how it was tested; `fdroid rewritemeta` strips these comments.
 Categories:
   - Messaging
   - Voice & Video Chat
@@ -16,39 +16,76 @@ RepoType: git
 Repo: https://github.com/StrafeChat/mobile.git
 
 Builds:
-  # The first release with foss-stubs, buildFromSource and STRAFE_ANDROID_UNSIGNED (after 0.5.0).
   - versionName: 0.5.1
     versionCode: 13
     commit: v0.5.1
     submodules: true
     sudo:
       - apt-get update
-      - apt-get install -y nodejs npm cmake ninja-build
+      - apt-get install -y nodejs npm cmake ninja-build golang-go binaryen
     output: android/app/build/outputs/apk/release/app-release-unsigned.apk
     srclibs:
-      # TODO: the Hermes tag that matches node_modules/hermes-compiler's version.
-      - hermes@TODO
-      # The engine @matrix-org/matrix-sdk-crypto-wasm 18.9.0 ships prebuilt.
+      - hermes@hermes-v250829098.0.17
+      - esbuild@v0.28.2
       - matrix-sdk-crypto-wasm@v18.9.0
     prebuild:
-      # Dependencies without their install scripts: postinstall copies the crypto engine into
-      # the app, which must first be rebuilt from source below.
+      # The play distribution's Google dependencies, never used by a foss build.
+      - sed -i -e '/com.google.firebase/d' -e '/play-services/d' modules/strafe-push/android/build.gradle
+      # Install scripts would run prebuilt binaries; what they produce is built below instead.
       - npm ci --ignore-scripts
-      # TODO: build hermesc from $$hermes$$ and the crypto engine from $$matrix-sdk-crypto-wasm$$
-      # (wasm-pack), replacing node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg/ with the
-      # result, and point the app at the built hermesc (react { hermesCommand } in
-      # android/app/build.gradle).
-      - npm run postinstall
-      # foss: no Firebase or other non-free Google library, at compile time either (foss-stubs/).
+      # Excluded from a foss build anyway (foss-stubs/); removed so nothing names them.
+      - sed -i -e '/firebase-messaging/d' node_modules/expo-notifications/android/build.gradle
+      - sed -i -e '/installreferrer/d' node_modules/expo-application/android/build.gradle
       - STRAFE_DISTRIBUTION=foss npx expo prebuild --platform android --no-install
+    scanignore:
+      # Library build files whose "unknown maven repos" are directories inside node_modules.
+      - node_modules/@livekit/react-native-expo-plugin/android/build.gradle
+      - node_modules/@livekit/react-native/android/build.gradle
+      - node_modules/@react-native-community/netinfo/android/build.gradle
+      - node_modules/@react-native-masked-view/masked-view/android/build.gradle
+      - node_modules/expo-dev-launcher/android/build.gradle
+      - node_modules/expo-dev-menu/android/build.gradle
+      - node_modules/expo-modules-core/android/ExpoModulesCorePlugin.gradle
+      - node_modules/react-native-keyboard-controller/android/build.gradle
+      - node_modules/react-native-safe-area-context/android/build.gradle
+      - node_modules/react-native-screens/android/build.gradle
+      - node_modules/react-native-svg/android/build.gradle
+      - node_modules/react-native-webview/android/build.gradle
+      - node_modules/react-native/ReactAndroid/publish.gradle
     scandelete:
-      # Prebuilt binaries the build does not use once the steps above have run: Expo's
-      # precompiled modules (package.json builds them from source), hermesc for other
-      # platforms, gradle wrappers of libraries, linters' native bindings.
+      # Every other binary in node_modules: Expo's precompiled modules (package.json builds them
+      # from source), iOS frameworks, prebuilt hermesc, esbuild and the crypto engine (built
+      # from source below), gradle wrappers of libraries.
       - node_modules
     build:
+      # Rust, pinned, for the end-to-end encryption engine.
+      - export RUSTUP_HOME=$PWD/../.rustup CARGO_HOME=$PWD/../.cargo
+      - curl -Lo ../rustup-init https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init
+      - echo "20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c  ../rustup-init" | sha256sum -c -
+      - chmod +x ../rustup-init
+      - ../rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.96.0 --target wasm32-unknown-unknown
+      - export PATH=$CARGO_HOME/bin:$PATH
+      - cargo install wasm-bindgen-cli --version 0.2.128 --locked
+      # The engine, as its scripts/build.sh does with wasm-pack (which would fetch prebuilt tools).
+      - pushd $$matrix-sdk-crypto-wasm$$
+      - cargo build --release --locked --target wasm32-unknown-unknown --lib
+      - wasm-bindgen --target bundler --weak-refs --out-dir pkg target/wasm32-unknown-unknown/release/matrix_sdk_crypto_wasm.wasm
+      - wasm-opt -Oz -g pkg/matrix_sdk_crypto_wasm_bg.wasm -o pkg/matrix_sdk_crypto_wasm_bg.wasm
+      - popd
+      - mkdir -p node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg
+      - cp $$matrix-sdk-crypto-wasm$$/pkg/matrix_sdk_crypto_wasm_bg.js $$matrix-sdk-crypto-wasm$$/pkg/matrix_sdk_crypto_wasm_bg.wasm
+        node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg/
+      # esbuild, for the install scripts skipped above (the crypto host page, the captcha widget).
+      - pushd $$esbuild$$
+      - CGO_ENABLED=0 go build -trimpath -o esbuild ./cmd/esbuild
+      - popd
+      - ESBUILD_BINARY_PATH=$$esbuild$$/esbuild npm run postinstall
+      # The Hermes compiler, at the tag React Native pins (node_modules/react-native/sdks/.hermesv1version).
+      - cmake -S $$hermes$$ -B $$hermes$$/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - cmake --build $$hermes$$/build --target hermesc
       - cd android
-      - STRAFE_ANDROID_UNSIGNED=1 gradle assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - STRAFE_HERMESC=$$hermes$$/build/bin/hermesc STRAFE_ANDROID_UNSIGNED=1 gradle assembleRelease
+        -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
     ndk: r27b
 
 AutoUpdateMode: Version
