@@ -1,0 +1,1 @@
+The first version built entirely from source: no Google software and no prebuilt binaries, the version F-Droid builds. Notifications arrive through a UnifiedPush distributor such as ntfy, which Strafe picks automatically; with none installed, Settings → Notifications links to where to get one.
