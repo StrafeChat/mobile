@@ -1,7 +1,0 @@
-chat.strafe.fossstubs.foss-stubs-pngs-0 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/build/generated/res/pngs/release
-chat.strafe.fossstubs.foss-stubs-resValues-1 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/build/generated/res/resValues/release
-chat.strafe.fossstubs.foss-stubs-mergeReleaseResources-2 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-chat.strafe.fossstubs.foss-stubs-mergeReleaseResources-3 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-chat.strafe.fossstubs.foss-stubs-release-4 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/build/intermediates/merged_res/release/mergeReleaseResources
-chat.strafe.fossstubs.foss-stubs-main-5 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/src/main/res
-chat.strafe.fossstubs.foss-stubs-release-6 /home/bryden/Documents/Projects/StrafeChat/mobile/foss-stubs/src/release/res

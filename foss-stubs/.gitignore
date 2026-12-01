@@ -1,0 +1,2 @@
+# Gradle output (it builds in place, inside the generated android/ project).
+build/

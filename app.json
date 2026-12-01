@@ -126,6 +126,7 @@
       "./plugins/withStrafePushIos",
       "./plugins/withStrafePushAndroid",
       "./plugins/withReleaseSigning",
+      "./plugins/withHermesCompiler",
       "expo-asset"
     ],
     "experiments": {
