@@ -182,10 +182,10 @@ export function resetInstanceInfo(): void {
 }
 
 /**
- * The web's SESSION_REVOKED handler, but for the reason "deleted". Banned and revoked go as
+ * The web's SESSION_REVOKED handler, but for the reasons "deleted" and "self_deleted". Banned and revoked go as
  * on the web: sign out and navigate to /login?reason=..., which the location shim turns into
  * a restart, and session.ts (initSessionLifecycle) has already recorded the reason for the
- * sign-in screen. A deleted account is session.ts's alone: it wipes this account's encryption
+ * sign-in screen. A deleted account (either reason) is session.ts's alone: it wipes this account's encryption
  * store (the web's signOutDeletedAccount does that through a dynamic import of
  * lib/e2ee/machine, which the app does not depend on), then ends the session itself. Running
  * the web's handler too would wipe twice and sign out before the wipe had finished.
@@ -194,7 +194,7 @@ export function initInstanceHandlers(): () => void {
   return onStargateEvent((event) => {
     if (event.t !== 'SESSION_REVOKED') return;
     const d = ((event.d as { d?: unknown })?.d ?? event.d) as { reason?: string } | undefined;
-    if (d?.reason === 'deleted') return;
+    if (d?.reason === 'deleted' || d?.reason === 'self_deleted') return;
     logout();
     disconnectStargate();
     const why = d?.reason === 'banned' ? 'banned' : 'revoked';

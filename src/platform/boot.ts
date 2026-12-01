@@ -482,6 +482,6 @@ function badgeEffect(): void {
   });
   createEffect(() => {
     const n = total();
-    void setUnreadBadge(n).catch(() => undefined);
+    void setUnreadBadge({ mentions: n, hasNotifications: false }).catch(() => undefined);
   });
 }

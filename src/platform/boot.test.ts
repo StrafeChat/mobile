@@ -366,6 +366,36 @@ describe('noticing that a session ended', () => {
     expect(app.session.takeSignOutNotice()).toMatchObject({ reason: 'deleted' });
   });
 
+  test('SESSION_REVOKED "self_deleted" wipes and signs out with its own notice', async () => {
+    const reset = jest.fn(async (_userId: string) => undefined);
+    jest.doMock('@web/lib/e2ee/machine', () => ({
+      ...(jest.requireActual('@web/lib/e2ee/machine') as object),
+      resetLocalE2eeStore: reset,
+    }));
+    const app = await readyApp(routeFetch({}));
+    app.socket.receive({ op: 3, d: { t: 'SESSION_REVOKED', user_id: '1', d: { reason: 'self_deleted' } } });
+    await flush(30);
+    expect(reset.mock.calls).toEqual([['1']]);
+    expect(stored('session_token')).toBeNull();
+    expect(app.reloadApp).toHaveBeenCalled();
+    expect(app.session.takeSignOutNotice()).toMatchObject({ reason: 'self_deleted' });
+  });
+
+  test('deleting the account here and SESSION_REVOKED arriving too wipe once', async () => {
+    const reset = jest.fn(async (_userId: string) => undefined);
+    jest.doMock('@web/lib/e2ee/machine', () => ({
+      ...(jest.requireActual('@web/lib/e2ee/machine') as object),
+      resetLocalE2eeStore: reset,
+    }));
+    const app = await readyApp(routeFetch({}));
+    app.session.ownAccountDeleted('1');
+    app.socket.receive({ op: 3, d: { t: 'SESSION_REVOKED', user_id: '1', d: { reason: 'self_deleted' } } });
+    await flush(30);
+    expect(reset.mock.calls).toEqual([['1']]);
+    expect(stored('session_token')).toBeNull();
+    expect(app.session.takeSignOutNotice()).toMatchObject({ reason: 'self_deleted' });
+  });
+
   test('signing out tells the server, forgets the account and restarts, with no notice', async () => {
     const fetch = routeFetch({ '/auth/logout': () => reply(200, { ok: true }) });
     const app = await readyApp(fetch);

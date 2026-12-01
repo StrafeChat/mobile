@@ -40,6 +40,7 @@ import { QrCode } from '../components/QrCode';
 import { Note, SettingItem, StatusPill } from '../components/rows';
 import { PasswordPromptSheet, RecoveryCodesSheet, TextPromptSheet, errorText } from '../components/sheets';
 import { ChangeEmailSentSheet, ChangeEmailSheet } from '../components/ChangeEmailSheet';
+import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
 import { SettingsScreen } from '../components/SettingsScreen';
 import { useLocale } from '../hooks/useLocale';
 import { useCopy } from '../hooks/useCopy';
@@ -52,6 +53,7 @@ type ActiveSheet =
   | { kind: 'changeEmail' }
   | { kind: 'changeEmailSent'; email: string }
   | { kind: 'pasteEmailLink' }
+  | { kind: 'deleteAccount' }
   | null;
 
 /** Status lines for the email rows, after an action on this screen. */
@@ -453,6 +455,23 @@ export function SecurityScreen() {
         <Note>{t('settings.security.loadFailed')}</Note>
       )}
 
+      <ListSection title={t('settings.security.deleteAccount.sectionTitle')}>
+        <SettingItem
+          icon="user-xmark"
+          title={t('settings.security.deleteAccount.rowTitle')}
+          description={t('settings.security.deleteAccount.rowBody')}
+          destructive
+          onPress={() => setSheet({ kind: 'deleteAccount' })}
+          testID="security-delete-account"
+        />
+      </ListSection>
+
+      <DeleteAccountSheet
+        open={sheet?.kind === 'deleteAccount'}
+        totpEnabled={status?.totp_enabled === true}
+        hasPasskeys={(status?.webauthn_credentials.length ?? 0) > 0}
+        onClose={() => setSheet((cur) => (cur?.kind === 'deleteAccount' ? null : cur))}
+      />
       <TotpSetupSheet
         open={sheet?.kind === 'totpSetup'}
         onClose={() => setSheet((cur) => (cur?.kind === 'totpSetup' ? null : cur))}

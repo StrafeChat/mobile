@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import { reloadApp } from '../../reload';
 import { showLocalNotification } from '../../notifications';
 import type { GameActivity, GameRow, GamesState, RunningProgram } from '@web-original/desktop/native';
+import type { AppBadgeState } from '@web/lib/appBadge';
 
 export type { ScreenSource } from '@web-original/desktop/electronBridge';
 
@@ -117,9 +118,11 @@ export async function flashWindow(): Promise<void> {
 
 // ---- badge ------------------------------------------------------------------------------------
 
-export async function setUnreadBadge(count: number): Promise<void> {
+/** The app icon's number: unread mentions. A phone launcher shows a count or nothing, so the
+ * web's "has notifications" dot (AppBadgeState.hasNotifications) does not show here. */
+export async function setUnreadBadge(state: AppBadgeState): Promise<void> {
   try {
-    await Notifications.setBadgeCountAsync(Math.max(0, count));
+    await Notifications.setBadgeCountAsync(Math.max(0, state.mentions));
   } catch {
     /* launcher without badge support */
   }

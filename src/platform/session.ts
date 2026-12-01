@@ -72,9 +72,10 @@ export {
   activeDesktopAccountId as activeAccountId,
 };
 
-/** Why the sign-in screen is showing after a session ended without the person asking
- * ('deleted': an instance administrator deleted the account). */
-export type SignOutReason = 'expired' | 'revoked' | 'banned' | 'deleted';
+/** Why the sign-in screen is showing after a session ended without the person signing out
+ * ('deleted': an instance administrator deleted the account; 'self_deleted': the person did,
+ * here or on another device). */
+export type SignOutReason = 'expired' | 'revoked' | 'banned' | 'deleted' | 'self_deleted';
 
 export interface SignOutNotice {
   reason: SignOutReason;
@@ -198,7 +199,9 @@ function readMarker(): EndedMarker | null {
     if (!raw) return null;
     const m = JSON.parse(raw) as Partial<EndedMarker>;
     const reason =
-      m.reason === 'expired' || m.reason === 'revoked' || m.reason === 'banned' || m.reason === 'deleted' ? m.reason : null;
+      m.reason === 'expired' || m.reason === 'revoked' || m.reason === 'banned' || m.reason === 'deleted' || m.reason === 'self_deleted'
+        ? m.reason
+        : null;
     return { reason, accountId: typeof m.accountId === 'string' ? m.accountId : null, at: typeof m.at === 'number' ? m.at : 0 };
   } catch {
     return null;
@@ -383,8 +386,10 @@ async function wipeLocalE2eeStore(userId: string): Promise<void> {
 }
 
 /**
- * An administrator deleted this account (SESSION_REVOKED, reason "deleted"): the web's
- * signOutDeletedAccount, done here (overrides/runtime/instance.ts leaves this reason to us).
+ * This account was deleted - by an administrator (SESSION_REVOKED, reason "deleted") or by the
+ * person (reason "self_deleted", or ownAccountDeleted() when the request returns first): the
+ * web's signOutDeletedAccount, done here (overrides/runtime/instance.ts leaves both reasons
+ * to us).
  * Its encryption store on this device is useless now - every key belonged to an id that will
  * never exist again - and the device may be shared, so it goes before the session ends:
  * - resetLocalE2eeStore(userId), the mobile override: deletes this account's store in the
@@ -416,6 +421,17 @@ function accountDeleted(userId: string | undefined): void {
 }
 
 /**
+ * The person deleted this account here (POST /users/@me/delete returned): the same wipe and
+ * restart as when SESSION_REVOKED says so - whichever comes first; the other finds the session
+ * already leaving. userId is the deleted account's id.
+ */
+export function ownAccountDeleted(userId: string | undefined): void {
+  if (leaving) return;
+  noteSessionEnded('self_deleted');
+  accountDeleted(userId ?? auth.user?.id);
+}
+
+/**
  * Wire the session's end to a restart. Call once at start-up, before the web's instance
  * handlers are registered (stores/instance initInstanceHandlers): gateway handlers run in
  * the order they were registered, and the revocation reason has to be recorded before that
@@ -425,8 +441,8 @@ export function initSessionLifecycle(): () => void {
   const offRevoked = onStargateEvent((event) => {
     if (event.t !== 'SESSION_REVOKED' || leaving) return;
     const d = ((event.d as { d?: unknown } | undefined)?.d ?? event.d) as { reason?: unknown } | undefined;
-    if (d?.reason === 'deleted') {
-      noteSessionEnded('deleted');
+    if (d?.reason === 'deleted' || d?.reason === 'self_deleted') {
+      noteSessionEnded(d.reason);
       accountDeleted(auth.user?.id);
       return;
     }

@@ -18,6 +18,8 @@ export function signOutNoticeText(reason: SignOutReason): string {
       return t('auth.login.revokedNotice');
     case 'deleted':
       return t('auth.login.deletedNotice');
+    case 'self_deleted':
+      return t('auth.login.selfDeletedNotice');
     default:
       return t('mobile.auth.sessionExpiredNotice');
   }
@@ -28,8 +30,8 @@ export function SessionNotice() {
   if (!reason) return null;
   return (
     <Banner
-      tone={reason === 'banned' || reason === 'deleted' ? 'error' : 'warning'}
-      icon={reason === 'banned' ? 'ban' : reason === 'deleted' ? 'user-xmark' : reason === 'revoked' ? 'right-from-bracket' : 'clock'}
+      tone={reason === 'banned' || reason === 'deleted' ? 'error' : reason === 'self_deleted' ? 'info' : 'warning'}
+      icon={reason === 'banned' ? 'ban' : reason === 'deleted' || reason === 'self_deleted' ? 'user-xmark' : reason === 'revoked' ? 'right-from-bracket' : 'clock'}
       message={signOutNoticeText(reason)}
       onDismiss={() => {
         takeSignOutNotice();
