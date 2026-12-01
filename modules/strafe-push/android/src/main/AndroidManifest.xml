@@ -5,23 +5,6 @@
   <uses-permission android:name="android.permission.VIBRATE" />
 
   <application>
-    <!-- FCM must not fetch a registration token (which talks to Google) until the person's
-         transport is actually FCM: getFcmToken() turns auto-init on. A device on UnifiedPush
-         never registers with Firebase at all. -->
-    <meta-data
-      android:name="firebase_messaging_auto_init_enabled"
-      android:value="false" />
-
-    <!-- The only MESSAGING_EVENT receiver: plugins/withStrafePushAndroid.js removes the ones
-         expo-notifications and firebase-messaging declare. -->
-    <service
-      android:name="chat.strafe.push.StrafeFirebaseMessagingService"
-      android:exported="false">
-      <intent-filter>
-        <action android:name="com.google.firebase.MESSAGING_EVENT" />
-      </intent-filter>
-    </service>
-
     <!-- UnifiedPush distributors broadcast to this explicitly by package; exported because the
          distributor is another app. The connector's own MessagingReceiverImpl (which would use
          its default key manager) stands down for it, and plugins/withStrafePushAndroid.js

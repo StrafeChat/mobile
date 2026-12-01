@@ -6,12 +6,29 @@ plugins {
 group = 'chat.strafe'
 version = '1.0.0'
 
+// gradle.properties' strafe.distribution, which plugins/withStrafePushAndroid.js writes from
+// STRAFE_DISTRIBUTION at prebuild.
+def strafeDistribution = (findProperty('strafe.distribution') ?: 'play').toString()
+if (!(strafeDistribution in ['play', 'foss'])) {
+  throw new GradleException("strafe.distribution must be play or foss, not '${strafeDistribution}'")
+}
+
 android {
   namespace "chat.strafe.push"
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+  }
+  // play: Firebase Cloud Messaging and UnifiedPush (Google Play, direct downloads).
+  // foss: UnifiedPush only, with no Firebase or other Google library (F-Droid and other stores
+  // that take free software only). Not product flavors: Expo's module plugin publishes a single
+  // `release` component. The FCM service is declared in the app's manifest, for play only.
+  sourceSets {
+    main.java.srcDirs += "src/${strafeDistribution}/java"
+  }
+  if (strafeDistribution == 'foss') {
+    defaultConfig.consumerProguardFiles 'proguard-foss.pro'
   }
   testOptions {
     unitTests.all { test ->
@@ -28,9 +45,11 @@ dependencies {
   // The same versions expo-notifications brings, so the app resolves one copy of each.
   implementation 'androidx.core:core:1.17.0'
   implementation 'androidx.lifecycle:lifecycle-process:2.9.3'
-  implementation 'com.google.firebase:firebase-messaging:25.0.1'
-  // GoogleApiAvailability; firebase-messaging only brings it in at runtime scope.
-  implementation 'com.google.android.gms:play-services-base:18.5.0'
+  if (strafeDistribution == 'play') {
+    implementation 'com.google.firebase:firebase-messaging:25.0.1'
+    // GoogleApiAvailability; firebase-messaging only brings it in at runtime scope.
+    implementation 'com.google.android.gms:play-services-base:18.5.0'
+  }
   // UnifiedPush (AND_3). We hand it our own KeyManager, so its Web Push keys are the slot
   // keys (PushStore) and every transport decrypts through the same code.
   implementation 'org.unifiedpush.android:connector:3.3.5'

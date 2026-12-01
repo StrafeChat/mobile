@@ -117,6 +117,7 @@ class StrafePushModule : Module() {
       val pm = context.packageManager
       val distributors = unifiedPushDistributors()
       mapOf(
+        "distribution" to DISTRIBUTION,
         "fcm" to Fcm.isAvailable(context),
         "apns" to false,
         "unifiedPush" to distributors.isNotEmpty(),

@@ -7,8 +7,14 @@
  *   http://127.0.0.1:4020 in development (with `adb reverse tcp:4020 tcp:4020`).
  * - `extra.fcm`: the Firebase project the Android build receives FCM pushes through, from
  *   STRAFE_FCM_PROJECT_ID / STRAFE_FCM_APP_ID / STRAFE_FCM_API_KEY / STRAFE_FCM_SENDER_ID.
- *   Left out, the build has no FCM and Android push uses UnifiedPush only - which is what a
- *   Google-free build wants anyway.
+ *   Left out, the build has no FCM and Android push uses UnifiedPush only. Ignored in a foss
+ *   build, which has no Firebase to give it to.
+ * - `extra.distribution`: STRAFE_DISTRIBUTION, which Android build this is (default `play`):
+ *   - `play`: Firebase Cloud Messaging (with `extra.fcm`) and UnifiedPush - Google Play and
+ *     direct downloads;
+ *   - `foss`: UnifiedPush only, with no Firebase or any other Google library in the app at all -
+ *     F-Droid and the other stores that take free software only.
+ *   plugins/withStrafePushAndroid.js builds the matching flavor of modules/strafe-push.
  *
  * Instances need none of this: they speak standard Web Push to whatever endpoint a device
  * registered. See docs/PUSH.md in StrafeChat/deploy.
@@ -19,6 +25,15 @@
  */
 const DEFAULT_PUSH_GATEWAY = 'https://app.strafe.chat/push';
 const DEFAULT_INSTANCE = 'app.strafe.chat';
+const DISTRIBUTIONS = ['play', 'foss'];
+
+function distribution() {
+  const value = (process.env.STRAFE_DISTRIBUTION || 'play').trim();
+  if (!DISTRIBUTIONS.includes(value)) {
+    throw new Error(`STRAFE_DISTRIBUTION must be one of ${DISTRIBUTIONS.join(', ')} (got "${value}")`);
+  }
+  return value;
+}
 
 function fcmConfig() {
   const projectId = process.env.STRAFE_FCM_PROJECT_ID;
@@ -29,12 +44,17 @@ function fcmConfig() {
   return { projectId, applicationId, apiKey, senderId };
 }
 
-module.exports = ({ config }) => ({
-  ...config,
-  extra: {
-    ...config.extra,
-    pushGateway: (process.env.EXPO_PUBLIC_PUSH_GATEWAY || DEFAULT_PUSH_GATEWAY).replace(/\/+$/, ''),
-    defaultInstance: (process.env.STRAFE_DEFAULT_INSTANCE ?? DEFAULT_INSTANCE).trim(),
-    ...(fcmConfig() ? { fcm: fcmConfig() } : {}),
-  },
-});
+module.exports = ({ config }) => {
+  const dist = distribution();
+  const fcm = dist === 'play' ? fcmConfig() : undefined;
+  return {
+    ...config,
+    extra: {
+      ...config.extra,
+      distribution: dist,
+      pushGateway: (process.env.EXPO_PUBLIC_PUSH_GATEWAY || DEFAULT_PUSH_GATEWAY).replace(/\/+$/, ''),
+      defaultInstance: (process.env.STRAFE_DEFAULT_INSTANCE ?? DEFAULT_INSTANCE).trim(),
+      ...(fcm ? { fcm } : {}),
+    },
+  };
+};

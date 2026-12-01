@@ -13,11 +13,15 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+/** Which distribution this is: `play`, which may carry Firebase (src/foss has none). */
+internal const val DISTRIBUTION = "play"
+
 /**
  * Firebase Cloud Messaging, initialised by hand from the build's `extra.fcm` (which
  * plugins/withStrafePushAndroid.js writes into the manifest as the `chat.strafe.push.fcm`
  * meta-data) - no google-services.json, no Google Gradle plugin. A build without it has no
- * FCM at all and pushes over UnifiedPush only.
+ * FCM at all and pushes over UnifiedPush only. This is the play distribution's; the foss
+ * distribution's (src/foss) is a stub and its build has no Google library at all.
  *
  * The values come from the manifest rather than from JavaScript because the process a push
  * wakes up has no JavaScript running, and Firebase must be initialised before its service

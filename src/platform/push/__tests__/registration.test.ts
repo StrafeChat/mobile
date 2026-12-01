@@ -531,6 +531,13 @@ describe('choosing a transport', () => {
     expect(reg.chooseAndroidTransport('debug', caps(true, []), false)).toEqual({ kind: 'fcm' });
   });
 
+  it('a foss build treats a Firebase preference as Automatic', () => {
+    const ntfy = { id: 'io.heckel.ntfy', name: 'ntfy' };
+    const foss = (distributors: { id: string; name: string }[]) => ({ ...caps(false, distributors), distribution: 'foss' as const });
+    expect(reg.chooseAndroidTransport('fcm', foss([ntfy]), false)).toEqual({ kind: 'unifiedpush', distributor: ntfy });
+    expect(reg.chooseAndroidTransport('fcm', foss([]), false)).toEqual({ kind: 'none', reason: 'none' });
+  });
+
   it('no transport: says why, and nothing is subscribed', async () => {
     mockNative.getCapabilities.mockResolvedValue(caps(false, []));
     await reg.ensurePushRegistration();

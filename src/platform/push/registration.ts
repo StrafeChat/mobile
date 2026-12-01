@@ -192,6 +192,8 @@ export function chooseAndroidTransport(
   dev: boolean,
 ): { kind: 'fcm' } | { kind: 'debug' } | { kind: 'unifiedpush'; distributor: Distributor } | { kind: 'none'; reason: NoTransportReason } {
   if (pref === 'debug') return dev ? { kind: 'debug' } : chooseAndroidTransport('auto', caps, dev);
+  // A foss build has no Firebase to choose (a preference restored from a play build): Automatic.
+  if (pref === 'fcm' && caps.distribution === 'foss') return chooseAndroidTransport('auto', caps, dev);
   if (pref === 'fcm') return caps.fcm ? { kind: 'fcm' } : { kind: 'none', reason: 'fcm-unavailable' };
   const wanted = distributorOf(pref);
   if (wanted) {

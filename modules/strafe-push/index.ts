@@ -31,6 +31,11 @@ export interface Distributor {
 }
 
 export interface PushCapabilities {
+  /**
+   * Android: which build this is - `play` (may have Firebase) or `foss` (UnifiedPush only, no
+   * Google library at all). iOS: absent.
+   */
+  distribution?: 'play' | 'foss';
   /** Android: this build carries Firebase config and Google Play services are present. */
   fcm: boolean;
   /** iOS: always true (APNs). */

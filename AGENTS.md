@@ -130,7 +130,17 @@ web/                     the web client (submodule, pinned) - do not edit from h
 Instances send standard Web Push, encrypted to a key that only the device holds
 (`deploy/docs/PUSH.md` in StrafeChat/deploy has the protocol). `src/platform/push/` registers
 each signed-in account. iOS goes through APNs; Android goes through FCM when the build has
-`STRAFE_FCM_*`, or through UnifiedPush. Each device token is registered with the build's
+`STRAFE_FCM_*`, or through UnifiedPush.
+
+Android is built in two distributions, chosen at prebuild with `STRAFE_DISTRIBUTION`
+(`plugins/withStrafePushAndroid.js` writes it to gradle.properties as `strafe.distribution`):
+**play** (Firebase and UnifiedPush; Google Play, direct downloads) and **foss** (UnifiedPush
+only; F-Droid). The foss APK must contain **no non-free Google library**: modules/strafe-push
+builds its FCM code from `src/play` or a stub from `src/foss`, and app/build.gradle excludes
+firebase, play-services, datatransport and the Play Install Referrer. A new dependency that
+pulls one of those in breaks the foss build's CI check; keep any Google-only feature behind
+the same split, never in shared code. Not product flavors: Expo's module plugin publishes a
+single `release` component. Each device token is registered with the build's
 gateway (`EXPO_PUBLIC_PUSH_GATEWAY`), and the resulting endpoint plus the device's public key
 are sent to the instance. Decryption and rendering are native (the JS app may not be running).
 Android handles it in the module itself; iOS uses the Notification Service Extension under
