@@ -1,0 +1,1 @@
+You can now delete your account yourself: Settings → Security → Delete account. It shows what goes and what stays, asks for your password (and your two-factor code if you use one), then removes your account and signs you out everywhere. It can also be done on the web, at /delete-account on your instance.
