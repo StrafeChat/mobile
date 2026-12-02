@@ -23,6 +23,7 @@ export {
   openSearchScreen,
   openThreadsScreen,
   openThreadScreen,
+  openForumScreen,
   openProfileScreen,
   openSafetyScreen,
   openGroupScreen,
@@ -37,6 +38,7 @@ export { openLink } from './links';
 // Route screens (src/app/(main)/...).
 export { ThreadScreen } from './threads/ThreadScreen';
 export { ThreadsScreen } from './threads/ThreadsScreen';
+export { ForumScreen } from './forum/ForumScreen';
 export { PinsScreen } from './pins/PinsScreen';
 export { SearchScreen } from './search/SearchScreen';
 export { FullProfileScreen } from './profile/FullProfileScreen';

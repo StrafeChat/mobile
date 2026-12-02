@@ -35,6 +35,7 @@ import { WebhookCardSheetHost } from './profile/WebhookCardSheet';
 import { SpaceBridgeConsentSheetHost } from './bridges/BridgeUi';
 import { ReportSheetHost } from './report/ReportSheetHost';
 import { CreateThreadSheetHost } from './threads/CreateThreadSheet';
+import { CreatePostSheetHost } from './forum/CreatePostSheet';
 
 /** stores/userProfileFullModal -> the full profile screen (which reads the hand-over). */
 function FullProfileBridge() {
@@ -74,6 +75,7 @@ export function RoomHosts() {
       <SpaceBridgeConsentSheetHost />
       <ReportSheetHost />
       <CreateThreadSheetHost />
+      <CreatePostSheetHost />
       <MembersSheetHost />
       <TextPromptHost />
       <NicknameSheetHost />

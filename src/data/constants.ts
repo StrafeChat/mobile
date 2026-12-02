@@ -8,6 +8,15 @@ export const ROOM_TYPE_TEXT = 3;
 export const ROOM_TYPE_VOICE = 4;
 export const ROOM_TYPE_SECTION = 5;
 export const ROOM_TYPE_THREAD = 6;
+/** A forum: posts (threads) instead of messages. */
+export const ROOM_TYPE_FORUM = 7;
+/** A link room: a name and a URL, opened when tapped. No messages. */
+export const ROOM_TYPE_LINK = 8;
+
+/** A space's own rooms, listed in its tree (not sections or threads). */
+export function isSpaceChannelType(type: number | undefined): boolean {
+  return type === ROOM_TYPE_TEXT || type === ROOM_TYPE_VOICE || type === ROOM_TYPE_FORUM || type === ROOM_TYPE_LINK;
+}
 
 /** Text channels and threads both hold a message list (SpacePage's isTextLike). */
 export function isTextLike(type: number | undefined): boolean {

@@ -17,10 +17,13 @@ import { addOrUpdateRoom } from '@web/stores/rooms';
 import { jumpToMessage, loadMessages, messages } from '@web/stores/messages';
 import { isExternalLink, requestOpenExternalLink } from '@web/stores/externalLink';
 import { parseRoomLinkPath, resolveRoomLink, roomLinkFromUrl, type RoomLink } from '@web/lib/roomLinks';
+import { spaces } from '@web/stores/spaces';
 import { openNav, openRoom, setSelectedSpaceId } from '@/shell/state';
 import { showActionSheet, toast } from '@/ui';
 
 const ROOM_TYPE_THREAD = 6;
+const ROOM_TYPE_FORUM = 7;
+const ROOM_TYPE_LINK = 8;
 
 /** A caught API error in the reader's language (the web's translation), or the generic line. */
 export function errorText(err: unknown): string {
@@ -111,15 +114,31 @@ export function internalTarget(href: string): InternalTarget | null {
  * Open a room link in the app, as the web does (lib/openRoomLink): the room in the shell, a
  * thread on its own screen, then the message through the store's jump (scrolled to when
  * loaded, a window loaded around it when not). A room that does not exist or that this account
- * may not see says so in a toast. Resolves true when the room opened.
+ * may not see says so in a toast. A forum opens its posts; a link room opens its URL - once: a
+ * link room reached from another link room stops there (they could point at each other).
+ * Resolves true when the room opened.
  */
-export async function openRoomLink(link: RoomLink): Promise<boolean> {
+export async function openRoomLink(link: RoomLink, fromLinkRoom = false): Promise<boolean> {
   const target = await resolveRoomLink(link);
   if (!target) {
     toast.error(t('messages.roomLink.unavailableBody'));
     return false;
   }
   const { roomId, spaceId, messageId } = target;
+  if (target.type === ROOM_TYPE_LINK && spaceId) {
+    const url = spaces.spaceRoomsBySpaceId[spaceId]?.find((r) => r.id === roomId)?.link_url;
+    if (!url || fromLinkRoom) {
+      toast(t('linkRoom.noUrl'));
+      return false;
+    }
+    openMessageLink(url, true);
+    return true;
+  }
+  if (target.type === ROOM_TYPE_FORUM && spaceId) {
+    backToShell();
+    router.push(`/forum/${encodeURIComponent(roomId)}?spaceId=${encodeURIComponent(spaceId)}` as never);
+    return true;
+  }
   if (target.type === ROOM_TYPE_THREAD && spaceId) {
     backToShell();
     openThread(roomId, spaceId);
@@ -144,11 +163,12 @@ export async function openRoomLink(link: RoomLink): Promise<boolean> {
  * a room mirrored here - opens in the app; other external links go through the web's guard (a
  * trusted domain opens straight away, anything else asks first - the room area renders that
  * confirmation); invites open the invite screen; anything else on this instance, the browser.
+ * `fromLinkRoom`: this is a link room's URL being followed (see openRoomLink).
  */
-export function openMessageLink(href: string): void {
+export function openMessageLink(href: string, fromLinkRoom = false): void {
   const room = roomLinkFromUrl(href);
   if (room) {
-    void openRoomLink(room);
+    void openRoomLink(room, fromLinkRoom);
     return;
   }
   if (isExternalLink(href)) {
@@ -157,7 +177,7 @@ export function openMessageLink(href: string): void {
   }
   const target = internalTarget(href);
   if (target?.kind === 'room') {
-    void openRoomLink(target);
+    void openRoomLink(target, fromLinkRoom);
     return;
   }
   if (target?.kind === 'invite') {

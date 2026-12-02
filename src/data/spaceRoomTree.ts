@@ -5,7 +5,7 @@
  * against fixtures and memoised by the hook in spaceRoomList.ts. The rules, as the web
  * applies them:
  *
- *  - top-level channels first: text/voice rooms whose parent is not a section, visible to the
+ *  - top-level channels first: text/voice/forum/link rooms whose parent is not a section, visible to the
  *    viewer, by position;
  *  - then each section the viewer can see, by position: its header, then (unless collapsed)
  *    its visible children by position;
@@ -14,7 +14,7 @@
  *  - a collapsed section hides its children entirely and instead shows a dot when one of its
  *    text channels (not the one on screen) has unread messages or mentions.
  */
-import { ROOM_TYPE_SECTION, ROOM_TYPE_TEXT, ROOM_TYPE_THREAD, ROOM_TYPE_VOICE } from './constants';
+import { ROOM_TYPE_SECTION, ROOM_TYPE_TEXT, ROOM_TYPE_THREAD, ROOM_TYPE_VOICE, isSpaceChannelType } from './constants';
 
 export interface TreeRoom {
   id: string;
@@ -88,7 +88,7 @@ export function buildSpaceRoomTree<R extends TreeRoom>(input: SpaceRoomTreeInput
   const topLevel = rooms
     .filter(
       (r) =>
-        (r.type === ROOM_TYPE_TEXT || r.type === ROOM_TYPE_VOICE) &&
+        isSpaceChannelType(r.type) &&
         (!r.parent_id || !sectionIds.has(r.parent_id)) &&
         canView(r),
     )

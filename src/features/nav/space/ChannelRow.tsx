@@ -3,16 +3,19 @@
  * useChannelRow: a white pip for unread without mentions, a bold name for unread or mentions, a
  * primary mention pill - all suppressed when muted, which shows a bell-slash instead; voice rooms
  * show "N" or "N/limit" people. The lock badge marks an encrypted (brand) or private (muted)
- * room. Tap opens a text room, or joins a voice room; long-press opens the room menu.
+ * room. Tap opens a text room, joins a voice room, shows a forum's posts or opens a link room's
+ * URL; long-press opens the room menu.
  */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '@web/i18n/t';
-import { useChannelRow } from '@/data';
+import { ROOM_TYPE_FORUM, ROOM_TYPE_LINK, useChannelRow } from '@/data';
 import { openRoom } from '@/shell/state';
 import { useTheme } from '@/theme';
 import { Badge, Icon, Text, Touchable, useLongPressActions, withAlpha } from '@/ui';
 import { channelMenuEntries } from '../menus';
+import { openForumScreen } from '../links';
+import { openLinkRoom } from '../linkRooms';
 import { pressVoiceRoom } from '../voiceRooms';
 import { RoomTypeIcon } from './RoomTypeIcon';
 
@@ -41,6 +44,7 @@ export const ChannelRow = memo(function ChannelRow({
   const label = [
     name,
     row.isVoice ? t('createRoom.typeVoice') : null,
+    row.type === ROOM_TYPE_FORUM ? t('forum.roomBadge') : row.type === ROOM_TYPE_LINK ? t('linkRoom.roomBadge') : null,
     row.e2ee ? t('room.e2eeBadge') : row.isPrivate ? t('room.privateBadge') : null,
     row.muted ? t('room.notify.muted') : null,
     row.showMentionBadge ? t('mobile.notifications.mentioned', { count: row.mentions }) : null,
@@ -54,7 +58,12 @@ export const ChannelRow = memo(function ChannelRow({
     <View style={styles.wrap}>
       {row.showUnreadPip ? <View style={[styles.pip, { backgroundColor: theme.colors.foreground }]} /> : null}
       <Touchable
-        onPress={() => (row.isVoice ? pressVoiceRoom(spaceId, roomId) : openRoom(roomId, spaceId))}
+        onPress={() => {
+          if (row.isVoice) pressVoiceRoom(spaceId, roomId);
+          else if (row.type === ROOM_TYPE_FORUM) openForumScreen(roomId, spaceId);
+          else if (row.type === ROOM_TYPE_LINK) openLinkRoom(spaceId, roomId);
+          else openRoom(roomId, spaceId);
+        }}
         accessibilityLabel={label}
         accessibilityHint={row.isVoice ? t('voice.join') : undefined}
         accessibilityState={{ selected: active }}
@@ -65,7 +74,13 @@ export const ChannelRow = memo(function ChannelRow({
         ]}
         {...menu}
       >
-        <RoomTypeIcon voice={row.isVoice} e2ee={row.e2ee} isPrivate={row.isPrivate} color={fg} />
+        <RoomTypeIcon
+          voice={row.isVoice}
+          kind={row.type === ROOM_TYPE_FORUM ? 'forum' : row.type === ROOM_TYPE_LINK ? 'link' : undefined}
+          e2ee={row.e2ee}
+          isPrivate={row.isPrivate}
+          color={fg}
+        />
         <Text
           variant="body"
           weight={row.bold || active ? 'semibold' : 'medium'}

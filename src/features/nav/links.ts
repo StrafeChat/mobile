@@ -9,7 +9,12 @@
  *   up, Connect permission, switching calls, microphone, errors) and the call screen; and the
  *   voice area's row for a person in a voice room, which carries its own voice sheet
  * - auth: openAccountSwitcher()
+ * - room: openForumScreen(forumId, spaceId) - a forum's posts; chat: openMessageLink(href) - a
+ *   link as a message link opens (in the app, or through the external-link guard). Both from
+ *   their leaf modules: the room area imports this one, and its index would make a cycle.
  */
 export { openAdminDashboard, openSettings, openSpaceProfile, openSpaceSettings, openRoomSettings } from '@/features/settings';
 export { joinVoiceFromUi, VoiceUserRow as VoiceOccupantRow } from '@/features/voice';
 export { openAccountSwitcher } from '@/features/auth';
+export { openForumScreen } from '@/features/room/navigation';
+export { openMessageLink } from '@/features/chat/navigation';

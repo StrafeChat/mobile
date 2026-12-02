@@ -80,3 +80,19 @@ describe('the rest of the rule is unchanged', () => {
     expect(visible([{ ...section, permission_overrides: denyEveryone }, STAFF_CHAT])).toEqual([]);
   });
 });
+
+describe('forum and link rooms', () => {
+  test('are listed like text rooms, and a joined post shows under its forum', () => {
+    const forum = room('ideas', 7, { position: 1 });
+    const link = room('website', 8, { position: 2, link_url: 'https://example.com' });
+    const post = room('post', 6, { parent_id: 'ideas', thread: { joined: true } as SpaceRoom['thread'] });
+    const items = buildSpaceRoomTree({
+      rooms: [GENERAL, forum, link, post],
+      canView: () => true,
+      collapsedSectionIds: new Set<string>(),
+      activeRoomId: null,
+      hasUnreadOrMention: () => false,
+    });
+    expect(items.map((i) => (i.kind === 'section' ? i.kind : `${i.kind}:${i.roomId}`))).toEqual(['channel:general', 'channel:ideas', 'thread:post', 'channel:website']);
+  });
+});

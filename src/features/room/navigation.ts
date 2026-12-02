@@ -47,6 +47,11 @@ export function openSearchScreen(roomId: string, spaceId?: string | null): void 
   push(`/search/${encodeURIComponent(roomId)}`, { spaceId });
 }
 
+/** A forum's posts (a forum room has no conversation of its own). */
+export function openForumScreen(forumId: string, spaceId: string): void {
+  push(`/forum/${encodeURIComponent(forumId)}`, { spaceId });
+}
+
 /** The thread browser of a space text channel. */
 export function openThreadsScreen(roomId: string, spaceId: string): void {
   push(`/threads/${encodeURIComponent(roomId)}`, { spaceId });

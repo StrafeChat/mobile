@@ -57,6 +57,29 @@ export function closeCreateThread(): void {
   createThreadStore.set(null);
 }
 
+// ---- create a forum post ------------------------------------------------------------------------
+
+export interface CreatePostRequest {
+  spaceId: string;
+  /** The forum the post goes in. */
+  forumId: string;
+  /** Told the new post's id once it exists (the forum screen re-reads its list). */
+  onCreated?: (postId: string) => void;
+}
+
+export const createPostStore = createExternalStore<(CreatePostRequest & { id: number }) | null>(null);
+
+let createPostSeq = 0;
+
+/** Discord's "New Post" in a forum. Creating opens the new post. */
+export function openCreatePost(request: CreatePostRequest): void {
+  createPostStore.set({ ...request, id: ++createPostSeq });
+}
+
+export function closeCreatePost(): void {
+  createPostStore.set(null);
+}
+
 // ---- a members list over a pushed screen -------------------------------------------------------
 
 export interface MembersSheetTarget {

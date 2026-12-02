@@ -41,7 +41,7 @@ import { t } from '@web/i18n/t';
 import { deepEqual, useDerived } from './derived';
 import { spaceAbilities, mySpaceMember } from './spaces';
 import { findPmRoom, findSpaceRoom } from './rooms';
-import { ROOM_TYPE_GROUP, ROOM_TYPE_PM, ROOM_TYPE_THREAD, isTextLike } from './constants';
+import { ROOM_TYPE_FORUM, ROOM_TYPE_GROUP, ROOM_TYPE_PM, ROOM_TYPE_THREAD, isTextLike } from './constants';
 
 /** Why the composer is replaced by a notice instead of an input. */
 export type ComposerLock =
@@ -111,7 +111,7 @@ export interface ChannelGatesInput {
 /** SpacePage's myChannelMask: null while anything it needs is unknown (permissive). */
 export function channelMask(input: Pick<ChannelGatesInput, 'space' | 'room' | 'allRooms' | 'roles' | 'member' | 'userId'>): number | null {
   const { space, room, allRooms, roles, member, userId } = input;
-  if (!userId || !isTextLike(room.type)) return null;
+  if (!userId || !(isTextLike(room.type) || room.type === ROOM_TYPE_FORUM)) return null;
   const { overrides, userOverrides } = channelOverridesSource(room, allRooms);
   if (roles === undefined || overrides === undefined || userOverrides === undefined) return null;
   return effectiveChannelPermissionsForMember({
