@@ -88,6 +88,13 @@ export function RegisterScreen() {
     if (inst) void loadInstanceInfo();
   }, [inst]);
 
+  // An SSO-only instance creates accounts through its identity provider: the sign-in screen's
+  // button does both.
+  const ssoRequired = useSolid(() => instance.sso.mode === 'required');
+  useEffect(() => {
+    if (ssoRequired) returnToAuth(AUTH_PATHS.signIn);
+  }, [ssoRequired]);
+
   useEffect(() => () => {
     if (inviteTimer.current) clearTimeout(inviteTimer.current);
   }, []);

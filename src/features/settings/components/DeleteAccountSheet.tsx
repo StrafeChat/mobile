@@ -18,6 +18,7 @@ import type { DeletionBlockers, DeletionCounts } from '@web/api/instance';
 import { deleteOwnAccount, getOwnDeletionPreview, type OwnDeletionPreview } from '@web/api/users';
 import { ownAccountDeleted } from '@/platform/session';
 import { Button, Checkbox, FieldError, Input, MONO_FONT, Sheet, Spinner, Text } from '@/ui';
+import { SsoConfirmButton, useSsoConfirm } from './SsoConfirm';
 import { errorText } from './sheets';
 
 /** Preview count field -> its line in settings.security.deleteAccount.count.* (as on the web). */
@@ -53,6 +54,10 @@ export function DeleteAccountSheet({ open, totpEnabled, hasPasskeys, onClose }: 
   const [deleteApps, setDeleteApps] = useState(false);
   const [typed, setTyped] = useState('');
   const [password, setPassword] = useState('');
+  // Confirmed at the instance's identity provider instead: password then holds the step-up
+  // token it brought back, which the server takes in the password's place.
+  const [ssoConfirmed, setSsoConfirmed] = useState(false);
+  const sso = useSsoConfirm();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(passkeyOnly);
   const [mfaRevealed, setMfaRevealed] = useState(false);
@@ -77,6 +82,7 @@ export function DeleteAccountSheet({ open, totpEnabled, hasPasskeys, onClose }: 
     setDeleteApps(false);
     setTyped('');
     setPassword('');
+    setSsoConfirmed(false);
     setCode('');
     setUseRecovery(!totpEnabled && hasPasskeys);
     setMfaRevealed(false);
@@ -248,21 +254,37 @@ export function DeleteAccountSheet({ open, totpEnabled, hasPasskeys, onClose }: 
           disabled={busy}
           testID="delete-account-username"
         />
-        <Input
-          label={t('settings.security.email.change.passwordLabel')}
-          value={password}
-          onChangeText={(v) => {
-            setError('');
-            setPassword(v);
-          }}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          disabled={busy}
-          testID="delete-account-password"
-        />
+        {ssoConfirmed ? (
+          <Text variant="caption" testID="sso-confirmed">{t('sso.confirm.done')}</Text>
+        ) : (
+          <>
+            {!sso.only ? (
+              <Input
+                label={t('settings.security.email.change.passwordLabel')}
+                value={password}
+                onChangeText={(v) => {
+                  setError('');
+                  setPassword(v);
+                }}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="current-password"
+                textContentType="password"
+                disabled={busy}
+                testID="delete-account-password"
+              />
+            ) : null}
+            <SsoConfirmButton
+              disabled={busy}
+              onToken={(token) => {
+                setError('');
+                setPassword(token);
+                setSsoConfirmed(true);
+              }}
+            />
+          </>
+        )}
         {showCode ? (
           <View style={{ gap: 8 }}>
             <Input

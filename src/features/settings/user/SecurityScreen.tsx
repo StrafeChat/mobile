@@ -41,6 +41,7 @@ import { Note, SettingItem, StatusPill } from '../components/rows';
 import { PasswordPromptSheet, RecoveryCodesSheet, TextPromptSheet, errorText } from '../components/sheets';
 import { ChangeEmailSentSheet, ChangeEmailSheet } from '../components/ChangeEmailSheet';
 import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
+import { SsoSection } from '../components/SsoConfirm';
 import { SettingsScreen } from '../components/SettingsScreen';
 import { useLocale } from '../hooks/useLocale';
 import { useCopy } from '../hooks/useCopy';
@@ -398,6 +399,8 @@ export function SecurityScreen() {
           ) : null}
         </ListSection>
       ) : null}
+
+      <SsoSection />
 
       {loading && !s ? (
         <Spinner fill />

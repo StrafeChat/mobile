@@ -14,8 +14,13 @@
 import { getLinkKey } from '@strafe/push';
 import { isPushUrl, parsePushUrl, trustedLinkTarget } from '@/platform/push/links';
 import { routePushTarget } from '@/platform/push/routing';
+import { isSsoReturnUrl } from '@/features/auth/logic/ssoLink';
 
-export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
+export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
+  // `strafe://auth/sso?...` is a single sign-on coming back: the in-app browser session that
+  // asked for it (features/auth/logic/sso) takes it, and it is no screen. Ignored while the
+  // app runs; a cold start on it just opens the app.
+  if (isSsoReturnUrl(path)) return initial ? '/' : '';
   try {
     const target = parsePushUrl(path);
     // A push link that does not parse is still not a screen: the app's root, not "not found".

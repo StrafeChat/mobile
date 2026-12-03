@@ -4,7 +4,7 @@
  * notices, the language switcher, and the account switcher for the You panel.
  *
  * Routes: src/app/(auth)/{instance,sign-in,register,verify-email,forgot-password,
- * reset-password}.tsx render the screens below.
+ * reset-password,sso-finish}.tsx render the screens below.
  */
 export { InstanceScreen } from './screens/InstanceScreen';
 export { SignInScreen } from './screens/SignInScreen';
@@ -12,6 +12,7 @@ export { RegisterScreen } from './screens/RegisterScreen';
 export { VerifyEmailScreen } from './screens/VerifyEmailScreen';
 export { ForgotPasswordScreen } from './screens/ForgotPasswordScreen';
 export { ResetPasswordScreen } from './screens/ResetPasswordScreen';
+export { SsoFinishScreen } from './screens/SsoFinishScreen';
 
 export {
   AccountSwitcherSheet,

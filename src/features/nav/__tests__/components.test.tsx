@@ -43,6 +43,11 @@ jest.mock('@web/api/users', () => ({
   ...jest.requireActual<object>('@web/api/users'),
   patchMe: jest.fn(async () => ({})),
 }));
+// "Mark as read" acks the room; a failed ack rolls the cursor back (web stores/readState).
+jest.mock('@web/api/rooms', () => ({
+  ...jest.requireActual<object>('@web/api/rooms'),
+  ackRoom: jest.fn(async () => undefined),
+}));
 jest.mock('@web/api/spaces', () => ({
   ...jest.requireActual<object>('@web/api/spaces'),
   getSpaceRooms: jest.fn(async () => []),

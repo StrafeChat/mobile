@@ -13,6 +13,7 @@ import { translateCaughtApiError } from '@web/lib/formatApiError';
 import { useTheme } from '@/theme';
 import { Button, FieldError, Input, Sheet, Text, TextArea, type DialogTone } from '@/ui';
 import { useCopy } from '../hooks/useCopy';
+import { SsoConfirmButton, useSsoConfirm } from './SsoConfirm';
 
 /** The web's apiErrorText: the translated server error, or a generic line. */
 export function errorText(err: unknown, fallbackKey = 'mobile.settings.genericError'): string {
@@ -43,6 +44,20 @@ export function PasswordPromptSheet({ open, title, description, confirmLabel, to
   // that the caller's error shows first and typing clears it like any other.
   const [ownError, setOwnError] = useState<string | null>(null);
   const error = ownError ?? callerError ?? '';
+  // An account linked to the instance's identity provider can confirm there instead; one
+  // without a password only can (the web's PasswordPromptDialog).
+  const sso = useSsoConfirm();
+
+  async function confirmWithSso(token: string) {
+    setOwnError('');
+    setBusy(true);
+    try {
+      await onConfirm(token);
+    } catch (err) {
+      setOwnError(errorText(err));
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (open) {
@@ -65,34 +80,50 @@ export function PasswordPromptSheet({ open, title, description, confirmLabel, to
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} description={description} icon="lock" tone={tone === 'danger' ? 'danger' : 'default'} dismissible={!busy} closeButton>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={sso.only ? t('sso.confirm.title') : title}
+      description={description}
+      icon="lock"
+      tone={tone === 'danger' ? 'danger' : 'default'}
+      dismissible={!busy}
+      closeButton
+    >
       <View style={{ gap: 12 }}>
-        <Input
-          label={t('settings.security.passwordPromptLabel')}
-          value={password}
-          onChangeText={(v) => {
-            setOwnError('');
-            setPassword(v);
-          }}
-          secureTextEntry
-          autoFocus
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="done"
-          onSubmitEditing={() => void submit()}
-          error={error || undefined}
-          disabled={busy}
-        />
-        <Button
-          title={confirmLabel}
-          variant={tone === 'danger' ? 'destructive' : 'primary'}
-          loading={busy}
-          disabled={!password}
-          fullWidth
-          onPress={() => void submit()}
-        />
+        {sso.only ? (
+          error ? <FieldError message={error} /> : null
+        ) : (
+          <>
+            <Input
+              label={t('settings.security.passwordPromptLabel')}
+              value={password}
+              onChangeText={(v) => {
+                setOwnError('');
+                setPassword(v);
+              }}
+              secureTextEntry
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              textContentType="password"
+              returnKeyType="done"
+              onSubmitEditing={() => void submit()}
+              error={error || undefined}
+              disabled={busy}
+            />
+            <Button
+              title={confirmLabel}
+              variant={tone === 'danger' ? 'destructive' : 'primary'}
+              loading={busy}
+              disabled={!password}
+              fullWidth
+              onPress={() => void submit()}
+            />
+          </>
+        )}
+        <SsoConfirmButton onToken={confirmWithSso} disabled={busy} />
       </View>
     </Sheet>
   );

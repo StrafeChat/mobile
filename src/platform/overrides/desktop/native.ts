@@ -249,3 +249,15 @@ export function gamesRemove(_key: string): Promise<void> {
 export function onActivityChanged(_cb: (activity: GameActivity | null) => void): Promise<() => void> {
   return Promise.resolve(() => undefined);
 }
+
+// Single sign-on's desktop loopback: the app is never a desktop shell (isDesktop() is false),
+// and signs in through the system's in-app browser instead (features/auth/sso).
+export async function ssoLoopbackListen(): Promise<number> {
+  throw new Error('sso_unsupported');
+}
+
+export async function ssoLoopbackWait(_port: number): Promise<null> {
+  return null;
+}
+
+export async function ssoLoopbackCancel(_port: number): Promise<void> {}

@@ -12,12 +12,20 @@
  *   attempt, which also signs straight in once the address has been verified.
  *
  * With no instance chosen yet, the instance screen comes first.
+ *
+ * Single sign-on (instance.sso): "Continue with ..." above the form, or in its place when the
+ * instance requires it (instance administrators keep a "sign in with a password" link). The
+ * provider runs in the system's in-app browser (logic/sso); what comes back leads to the
+ * session, the second factor here, the finish-account screen, or the password step with a
+ * link ticket ("sign in with your password once to link").
  */
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, View, type TextInput } from 'react-native';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { isMFAChallenge, login, verifyRecoveryCode, verifyTotp, type LoginResult } from '@web/api/auth';
+import { isApiError } from '@web/api/ApiError';
+import { completeSsoLogin, isSsoRegistration, linkSsoWithTicket } from '@web/api/sso';
 import { t } from '@web/i18n/t';
 import { instance } from '@web/stores/instance';
 import { useSolid } from '@/bridge/solid';
@@ -31,6 +39,7 @@ import { InstanceRow } from '../components/InstanceRow';
 import { SessionNotice } from '../components/SessionNotice';
 import { authErrorLines, isDeadMfaSession, unverifiedEmail } from '../logic/errors';
 import { TOTP_LENGTH, normalizeTotp } from '../logic/validation';
+import { SsoCancelled, setPendingSsoRegistration, ssoClientErrorKey, ssoLoginRoundTrip } from '../logic/sso';
 import { useChosenInstance } from '../useInstancePicker';
 import { AUTH_PATHS, useLaunchAuthLink, pushAuth } from '../nav';
 
@@ -39,6 +48,8 @@ type Step = 'password' | 'mfa' | 'unverified';
 export function SignInScreen() {
   const inst = useChosenInstance();
   const emailEnabled = useSolid(() => instance.email.enabled);
+  const ssoMode = useSolid(() => instance.sso.mode);
+  const ssoLabel = useSolid(() => instance.sso.buttonLabel) || t('sso.defaultButton');
   // ?email= from registration, a reset or "go to sign in" on a result screen.
   const params = useLocalSearchParams<{ email?: string }>();
 
@@ -54,6 +65,15 @@ export function SignInScreen() {
   const [useRecovery, setUseRecovery] = useState(false);
   const [passkeyHidden, setPasskeyHidden] = useState(false);
   const [code, setCode] = useState('');
+
+  // Single sign-on: the link ticket of an identity whose email already has an account here
+  // (it is linked once that account signs in with its password), and, on an SSO-only
+  // instance, whether the password form is open (for instance administrators).
+  const [linkTicket, setLinkTicket] = useState('');
+  const linkTicketRef = useRef('');
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [ssoBusy, setSsoBusy] = useState(false);
+  const showPasswordForm = ssoMode !== 'required' || passwordOpen || !!linkTicket;
 
   const passwordRef = useRef<TextInput>(null);
   useLaunchAuthLink();
@@ -95,6 +115,13 @@ export function SignInScreen() {
     const out = finishSignIn(raw);
     if (out.kind === 'signed-in') {
       haptics.success();
+      // Signed in with the password to link the identity the provider just proved. If the
+      // ticket ran out meanwhile, the person is signed in all the same and can link later.
+      const ticket = linkTicketRef.current;
+      if (ticket) {
+        linkTicketRef.current = '';
+        void linkSsoWithTicket(ticket).catch((e) => console.warn('[sso] link after sign-in failed', e));
+      }
       return;
     }
     setPasskeyHidden(hadPasskey);
@@ -128,7 +155,7 @@ export function SignInScreen() {
     busy.current = true;
     setLoading(true);
     try {
-      handleResult(await login({ email: e, password }));
+      handleResult(await login({ email: e, password, ...(linkTicket ? { sso_link_ticket: linkTicket } : {}) }));
     } catch (err) {
       if (!handleUnverified(err)) {
         setErrors(authErrorLines(err));
@@ -137,6 +164,45 @@ export function SignInScreen() {
     } finally {
       busy.current = false;
       setLoading(false);
+    }
+  }
+
+  function setLink(ticket: string) {
+    linkTicketRef.current = ticket;
+    setLinkTicket(ticket);
+  }
+
+  async function startSso() {
+    if (busy.current) return;
+    setErrors([]);
+    busy.current = true;
+    setLoading(true);
+    setSsoBusy(true);
+    try {
+      const input = await ssoLoginRoundTrip();
+      const res = await completeSsoLogin(input);
+      if (isSsoRegistration(res)) {
+        setPendingSsoRegistration(res);
+        pushAuth(AUTH_PATHS.ssoFinish);
+        return;
+      }
+      handleResult(res);
+    } catch (err) {
+      if (err instanceof SsoCancelled) return;
+      if (isApiError(err) && err.code === 'sso_link_required' && typeof err.body?.link_ticket === 'string') {
+        setLink(err.body.link_ticket);
+        if (typeof err.body.email === 'string') setEmail(err.body.email);
+        setPassword('');
+        setTimeout(() => passwordRef.current?.focus(), 50);
+        return;
+      }
+      const own = ssoClientErrorKey(err);
+      setErrors(own ? [t(own.key, own.vars)] : authErrorLines(err));
+      haptics.error();
+    } finally {
+      busy.current = false;
+      setLoading(false);
+      setSsoBusy(false);
     }
   }
 
@@ -297,71 +363,124 @@ export function SignInScreen() {
     >
       <SessionNotice />
       <InstanceRow domain={inst.domain} disabled={loading} onChange={() => pushAuth(AUTH_PATHS.instance, { next: 'sign-in' })} />
-      <View style={{ gap: 14 }}>
-        <Input
-          label={t('auth.login.emailLabel')}
-          placeholder={t('auth.login.emailPlaceholder')}
-          value={email}
-          onChangeText={(v) => {
-            setErrors([]);
-            setEmail(v);
-          }}
+      {linkTicket ? (
+        <Text variant="caption" testID="sso-link-notice">
+          {t('sso.login.linkNotice', { email: email.trim() })}
+        </Text>
+      ) : ssoMode !== 'off' ? (
+        <Button
+          title={ssoLabel}
+          icon="right-to-bracket"
+          variant={ssoMode === 'required' ? 'primary' : 'outline'}
+          fullWidth
+          size="lg"
+          loading={ssoBusy}
           disabled={loading}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          autoComplete="email"
-          textContentType="username"
-          importantForAutofill="yes"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          inputStyle={{ writingDirection: 'ltr' }}
-          testID="sign-in-email"
+          onPress={() => void startSso()}
+          testID="sign-in-sso"
         />
-        <Input
-          ref={passwordRef}
-          label={t('auth.login.passwordLabel')}
-          placeholder={t('auth.login.passwordPlaceholder')}
-          value={password}
-          onChangeText={(v) => {
-            setErrors([]);
-            setPassword(v);
-          }}
-          disabled={loading}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          importantForAutofill="yes"
-          returnKeyType="go"
-          onSubmitEditing={() => void submitPassword()}
-          testID="sign-in-password"
-        />
-        {emailEnabled ? (
-          <Button
-            variant="link"
-            title={t('auth.login.forgotPassword')}
+      ) : null}
+      {showPasswordForm ? (
+        <View style={{ gap: 14 }}>
+          <Input
+            label={t('auth.login.emailLabel')}
+            placeholder={t('auth.login.emailPlaceholder')}
+            value={email}
+            onChangeText={(v) => {
+              setErrors([]);
+              setEmail(v);
+            }}
             disabled={loading}
-            onPress={() => pushAuth(AUTH_PATHS.forgotPassword, { email: email.trim() || undefined })}
-            style={{ alignSelf: 'flex-end' }}
-            testID="sign-in-forgot"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            autoComplete="email"
+            textContentType="username"
+            importantForAutofill="yes"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            inputStyle={{ writingDirection: 'ltr' }}
+            testID="sign-in-email"
           />
-        ) : null}
-      </View>
+          <Input
+            ref={passwordRef}
+            label={t('auth.login.passwordLabel')}
+            placeholder={t('auth.login.passwordPlaceholder')}
+            value={password}
+            onChangeText={(v) => {
+              setErrors([]);
+              setPassword(v);
+            }}
+            disabled={loading}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            importantForAutofill="yes"
+            returnKeyType="go"
+            onSubmitEditing={() => void submitPassword()}
+            testID="sign-in-password"
+          />
+          {emailEnabled ? (
+            <Button
+              variant="link"
+              title={t('auth.login.forgotPassword')}
+              disabled={loading}
+              onPress={() => pushAuth(AUTH_PATHS.forgotPassword, { email: email.trim() || undefined })}
+              style={{ alignSelf: 'flex-end' }}
+              testID="sign-in-forgot"
+            />
+          ) : null}
+        </View>
+      ) : null}
       <FormErrors lines={errors} testID="sign-in-errors" />
       <View style={{ gap: 12 }}>
-        <Button title={t('auth.login.submit')} fullWidth size="lg" loading={loading} onPress={() => void submitPassword()} testID="sign-in-submit" />
-        <Button
-          title={t('auth.login.registerLink')}
-          variant="ghost"
-          fullWidth
-          disabled={loading}
-          onPress={() => pushAuth(AUTH_PATHS.register)}
-          testID="sign-in-register"
-        />
+        {showPasswordForm ? (
+          <Button
+            title={linkTicket ? t('sso.login.linkSubmit') : t('auth.login.submit')}
+            fullWidth
+            size="lg"
+            loading={loading && !ssoBusy}
+            onPress={() => void submitPassword()}
+            testID="sign-in-submit"
+          />
+        ) : null}
+        {linkTicket ? (
+          <Button
+            title={t('sso.login.linkCancel')}
+            variant="ghost"
+            fullWidth
+            disabled={loading}
+            onPress={() => {
+              setLink('');
+              setErrors([]);
+            }}
+            testID="sso-link-cancel"
+          />
+        ) : null}
+        {ssoMode === 'required' && !showPasswordForm ? (
+          <Button
+            title={t('sso.login.adminPassword')}
+            variant="ghost"
+            fullWidth
+            disabled={loading}
+            onPress={() => setPasswordOpen(true)}
+            testID="sign-in-admin-password"
+          />
+        ) : null}
+        {ssoMode !== 'required' ? (
+          <Button
+            title={t('auth.login.registerLink')}
+            variant="ghost"
+            fullWidth
+            disabled={loading}
+            onPress={() => pushAuth(AUTH_PATHS.register)}
+            testID="sign-in-register"
+          />
+        ) : null}
       </View>
     </AuthScaffold>
   );

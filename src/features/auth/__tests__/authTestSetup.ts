@@ -88,6 +88,7 @@ function mockInstanceStore() {
     inviteOnly: false,
     email: { enabled: true, verificationRequired: false },
     instanceAdmin: false,
+    sso: { mode: 'off', buttonLabel: '' },
   });
   // A signal, as in the real wrapper, so a test can say GET / failed and the form re-renders.
   const [failed, setFailed] = require('solid-js').createSignal(false);

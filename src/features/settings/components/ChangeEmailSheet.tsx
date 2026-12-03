@@ -17,6 +17,7 @@ import type { EmailChangeInput, EmailState } from '@web/api/users';
 import { EMAIL_RE } from '@web/lib/emailChange';
 import { submitEmailChange } from '@web/stores/accountEmail';
 import { Button, FieldError, Input, MONO_FONT, Sheet, Text } from '@/ui';
+import { SsoConfirmButton, useSsoConfirm } from './SsoConfirm';
 import { errorText } from './sheets';
 
 export interface ChangeEmailSheetProps {
@@ -34,6 +35,10 @@ export function ChangeEmailSheet({ open, currentEmail, mailEnabled, totpEnabled,
   const passkeyOnly = !totpEnabled && hasPasskeys;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Confirmed at the instance's identity provider instead: password then holds the step-up
+  // token it brought back, which the server takes in the password's place.
+  const [ssoConfirmed, setSsoConfirmed] = useState(false);
+  const sso = useSsoConfirm();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(passkeyOnly);
   // The server said a second factor is needed though the status we had said none (it was
@@ -51,6 +56,7 @@ export function ChangeEmailSheet({ open, currentEmail, mailEnabled, totpEnabled,
     if (!open) return;
     setEmail('');
     setPassword('');
+    setSsoConfirmed(false);
     setCode('');
     setUseRecovery(!totpEnabled && hasPasskeys);
     setMfaRevealed(false);
@@ -135,24 +141,40 @@ export function ChangeEmailSheet({ open, currentEmail, mailEnabled, totpEnabled,
           disabled={busy}
           testID="change-email-address"
         />
-        <Input
-          label={t('settings.security.email.change.passwordLabel')}
-          value={password}
-          onChangeText={(v) => {
-            clearErrors();
-            setPassword(v);
-          }}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType={showCode ? 'next' : 'done'}
-          onSubmitEditing={showCode ? undefined : () => void submit()}
-          error={passwordErr || undefined}
-          disabled={busy}
-          testID="change-email-password"
-        />
+        {ssoConfirmed ? (
+          <Text variant="caption" testID="sso-confirmed">{t('sso.confirm.done')}</Text>
+        ) : (
+          <>
+            {!sso.only ? (
+              <Input
+                label={t('settings.security.email.change.passwordLabel')}
+                value={password}
+                onChangeText={(v) => {
+                  clearErrors();
+                  setPassword(v);
+                }}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="current-password"
+                textContentType="password"
+                returnKeyType={showCode ? 'next' : 'done'}
+                onSubmitEditing={showCode ? undefined : () => void submit()}
+                error={passwordErr || undefined}
+                disabled={busy}
+                testID="change-email-password"
+              />
+            ) : null}
+            <SsoConfirmButton
+              disabled={busy}
+              onToken={(token) => {
+                clearErrors();
+                setPassword(token);
+                setSsoConfirmed(true);
+              }}
+            />
+          </>
+        )}
         {showCode ? (
           <View style={{ gap: 8 }}>
             <Input
