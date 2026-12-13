@@ -1,0 +1,1 @@
+Sign in through your instance's own login provider when it has one. Forum rooms and link rooms. Fixes for missed live updates (profiles, friend requests, threads), for calls that stayed muted after you were let speak, and for encryption setup on flaky connections.
