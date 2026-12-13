@@ -61,6 +61,7 @@ import { initSpaceHandlers, spaces } from '@web/stores/spaces';
 import { stargate } from '@web/stores/stargate';
 import { initTypingHandler } from '@web/stores/typing';
 import { initUserProfileHandler } from '@web/stores/userProfile';
+import { initConnectionsHandler } from '@web/stores/connections';
 import { applyVoiceSettingsToSession, initVoiceHandlers, voice } from '@web/stores/voice';
 import { voiceSettings } from '@web/stores/voiceSettings';
 import { useSolid } from '@/bridge/solid';
@@ -247,6 +248,7 @@ function registerGatewayHandlers(): void {
   initSpaceHandlers();
   initSpaceMembersHandlers();
   initUserProfileHandler();
+  initConnectionsHandler();
   initE2EESyncHandlers();
   initCustomEmojiHandlers();
   initRoomNotifySettingsHandler();
@@ -409,7 +411,12 @@ function subscriptionEffects(): void {
 
   holdSubscriptions(() => spaces.spaces.map((s) => s.id).filter((id): id is string => !!id));
   holdSubscriptions(() =>
-    Object.values(spaces.spaceRoomsBySpaceId).flatMap((list) => (list ?? []).map((r) => r.id).filter((id): id is string => !!id)),
+    Object.values(spaces.spaceRoomsBySpaceId).flatMap((list) =>
+      (list ?? [])
+        .filter((r) => r.type !== 5 && r.type !== 7 && r.type !== 8)
+        .map((r) => r.id)
+        .filter((id): id is string => !!id),
+    ),
   );
   holdSubscriptions(() => rooms.rooms.map((r) => r.id).filter((id): id is string => !!id));
 

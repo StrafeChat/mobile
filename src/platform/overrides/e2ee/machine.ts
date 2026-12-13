@@ -3,9 +3,10 @@
  * rules, with the engine in the crypto host WebView.
  *
  * What is the web's, unchanged: server-assigned device ids kept per identity scope in
- * localStorage (MMKV here), the federation scope and its one-time legacy migration, and the
+ * localStorage (MMKV here), the federation scope and its one-time legacy migration, the
  * three recovery branches of openMachine, including the regexes over the engine's
- * initialize error (the host forwards that message verbatim for exactly this reason).
+ * initialize error (the host forwards that message verbatim for exactly this reason), and
+ * which failed opens are forgotten so the next call retries (all but an unusable store).
  *
  * What is different, and why:
  * - The store lives in the WebView's IndexedDB; deleting one is a host call.
@@ -22,6 +23,10 @@
  *   machines die with it, so a host restart drops the cached machine, reopens it, and retries
  *   the decrypts that failed meanwhile. Opens are serialised so a stale one can never close
  *   the fresh one's store (the host also allows one machine per store).
+ * - Because a failed open is retried, every step of one must leave state that a retry reads
+ *   correctly. A store that a recovery branch deletes on purpose stops counting as
+ *   established (discardStore), and the rename branch provisions its new device before it
+ *   deletes the old store. The web deletes first.
  */
 import { createDevice as apiCreateDevice, listOwnDevices, revokeDevice } from '@web/api/devices';
 import { toMatrixUserId } from '@web/lib/e2ee/constants';
@@ -150,6 +155,16 @@ function deleteStore(storeName: string, opts: { strict?: boolean } = {}): Promis
       console.warn('[e2ee] could not delete store', storeName, err);
     },
   );
+}
+
+/**
+ * Delete this identity's store on purpose, as a recovery branch does before starting fresh,
+ * and stop counting it as established. The open can still fail after this and be retried,
+ * and the retry has to provision on the empty store, not report an established one missing.
+ */
+async function discardStore(userId: string): Promise<void> {
+  await deleteStore(storeNameFor(userId));
+  removeKey(`${ESTABLISHED_STORE_KEY}:${identityScope(userId)}`);
 }
 
 /**
@@ -311,8 +326,13 @@ async function openMachine(
     const renamedFrom = mismatchedStoreUserId(e, toMatrixUserId(userId));
     if (renamedFrom) {
       console.warn('[e2ee] local store belongs to', renamedFrom, 'but this instance now names us', toMatrixUserId(userId), '- starting a fresh device');
-      await deleteStore(storeName);
+      // The new device first, then the deletion. If the request fails, the old store and
+      // device id are still in place and the retry (the next getMachine) comes back here.
+      // With the store deleted first, the retry would find the old device id without a store
+      // and open it as a new account under that id.
       const created = await apiCreateDevice();
+      guard();
+      await discardStore(userId);
       revokeDevice(deviceId).catch(() => undefined);
       setLocalDeviceId(userId, created.device_id);
       return { machine: await initialize(created.device_id), deviceId: created.device_id };
@@ -339,15 +359,16 @@ async function openMachine(
       return { machine, deviceId: storedDeviceId };
     }
     console.warn('[e2ee] local store belongs to revoked device', storedDeviceId, '- discarding it and starting fresh as', deviceId);
-    await deleteStore(storeName);
+    await discardStore(userId);
     return { machine: await initialize(deviceId), deviceId };
   }
 }
 
 /**
  * Get (creating if needed) the current user's OlmMachine. Device ids are server-assigned.
- * The promise is cached - rejected ones too, as on the web, so a broken store reports the
- * same E2eeStoreUnusableError everywhere - until the host restarts or the store is reset.
+ * The promise is cached. A rejected one stays cached only if the store is unusable: as on the
+ * web, a broken store reports the same E2eeStoreUnusableError everywhere until it is reset
+ * (or the host restarts). After any other failure the next call opens again (see machineFor).
  *
  * An open that a host restart overtook (its call died with the page, or the reopen superseded
  * it) is not a failure of the store: the caller is handed the reopen instead. Without this,
@@ -412,7 +433,7 @@ function machineFor(userId: string): Promise<OlmMachine> {
         deviceId = markerId;
         setLocalDeviceId(userId, deviceId);
       } else {
-        await deleteStore(storeName);
+        await discardStore(userId);
       }
     }
     if (!deviceId) {
@@ -436,12 +457,20 @@ function machineFor(userId: string): Promise<OlmMachine> {
     return opened.machine;
   })();
   machinePromise = promise;
-  // A store that cannot be used stays cached, as on the web. A host that was down, slow or
-  // restarting says nothing about the store, nor does an instance that has not answered yet:
-  // forget those failures so the next call retries.
+  // A failure that may not happen again must not stick for the session. That covers the
+  // instance or the API being out of reach, a device request that didn't go through, and a
+  // host that was down or slow. Forget the promise so the next caller (the resync on reconnect,
+  // a send, a history load) tries again. An unusable store does stick, on purpose, as on the
+  // web. Every encrypt and decrypt reports it until the person resets the store, and reopening
+  // it on every call would change nothing.
+  // Mobile: only the promise is forgotten. currentUserId also tells the reopen after a host
+  // restart whom to reopen for, and a failed open has not changed who is signed in. A superseded
+  // open is left to whatever superseded it. A newer open or a restart has already replaced the
+  // promise, and a reset or forgetLocalDeviceIdentities clears it after its own awaits, so
+  // until then it can still be this promise.
   promise.catch((e: unknown) => {
-    const transient = e instanceof InstanceInfoUnavailableError || (e instanceof Error && e.name.startsWith('CryptoHost'));
-    if (machinePromise === promise && transient) machinePromise = null;
+    if (e instanceof E2eeStoreUnusableError || e instanceof SupersededOpenError || machinePromise !== promise) return;
+    machinePromise = null;
   });
   return promise;
 }

@@ -592,6 +592,11 @@ export function claimBackupBootstrap(userId: string): boolean {
   return true;
 }
 
+/** Release a bootstrap claim after a transient device-init failure so a retry can run it. */
+export function releaseBackupBootstrap(userId: string): void {
+  bootstrappedUsers.delete(userId);
+}
+
 function runSync(userId: string): void {
   syncKeyBackup(userId).catch((e) => console.warn('[e2ee] key backup sync failed', e));
 }
@@ -599,7 +604,9 @@ function runSync(userId: string): void {
 export function startBackupSync(userId: string): void {
   syncUserId = userId;
   if (syncTimer) return;
-  syncTimer = setInterval(() => runSync(userId), SYNC_INTERVAL_MS);
+  syncTimer = setInterval(() => {
+    if (syncUserId) runSync(syncUserId);
+  }, SYNC_INTERVAL_MS);
 }
 
 /**

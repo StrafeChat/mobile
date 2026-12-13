@@ -82,6 +82,9 @@ export class CallE2EEManager implements BaseE2EEManager {
   private readonly handlers = new Map<ManagerEvent, Set<(...args: never[]) => void>>();
   private room?: Room;
   private readonly entries: CryptorEntry[] = [];
+  // Tracks whose mediaStreamTrack we temporarily disabled while waiting for native cryptor
+  // activation, so a rapid reconnect's second attachSender still remembers to re-enable it.
+  private readonly heldTracks = new WeakSet<object>();
   private encryptionEnabled = false;
   private terminated = false;
   private disposed = false;
@@ -249,8 +252,11 @@ export class CallE2EEManager implements BaseE2EEManager {
     // or black, which carries nothing), so not one real frame can leave unencrypted however
     // the two race. If enabling fails the track stays held: no media rather than plain media.
     const media = track.mediaStreamTrack as { enabled?: boolean } | undefined;
-    const held = !!media && media.enabled !== false;
-    if (held) media.enabled = false;
+    const held = !!media && (this.heldTracks.has(media) || media.enabled !== false);
+    if (held && media) {
+      this.heldTracks.add(media);
+      media.enabled = false;
+    }
     const cryptor = RTCFrameCryptorFactory.createFrameCryptorForRtpSender(
       identity,
       sender,
@@ -258,8 +264,11 @@ export class CallE2EEManager implements BaseE2EEManager {
       this.keyProvider.rtcKeyProvider,
     );
     this.adopt({ cryptor, identity, side: 'send', track, trackSid }, () => {
-      // Released only if nothing muted the track meanwhile (mute also works by disabling it).
-      if (held && media && !track.isMuted) media.enabled = true;
+      if (held && media) {
+        this.heldTracks.delete(media);
+        // Released only if nothing muted the track meanwhile (mute also works by disabling it).
+        if (!track.isMuted) media.enabled = true;
+      }
     });
   }
 

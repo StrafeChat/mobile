@@ -170,12 +170,16 @@ export function enterRoom(roomId: string, opts: { spaceId?: string | null } = {}
     });
 
     // What the page itself subscribes (ref-counted; boot.ts already holds every channel):
-    // the space for a channel, the room for a PM.
+    // both the space (for a space channel/thread) and the room itself.
     createEffect(() => {
       if (!stargate.ready) return;
-      const channel = spaceId() ?? roomId;
-      subscribe(channel, undefined);
-      onCleanup(() => unsubscribe(channel, undefined));
+      const sid = spaceId();
+      if (sid) subscribe(sid, undefined);
+      subscribe(roomId, undefined);
+      onCleanup(() => {
+        if (sid) unsubscribe(sid, undefined);
+        unsubscribe(roomId, undefined);
+      });
     });
 
     // A PM listed without participants (GET /rooms may omit them) gets them fetched once.

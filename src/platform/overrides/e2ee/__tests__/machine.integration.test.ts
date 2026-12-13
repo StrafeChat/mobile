@@ -36,9 +36,14 @@ jest.mock('expo-secure-store', () => ({
   },
 }));
 
-const mockDevices = { next: 3001, registered: new Set<string>(), revoked: [] as string[], created: 0 };
+/** failCreate: how many of the next device requests fail the way a dropped connection does. */
+const mockDevices = { next: 3001, registered: new Set<string>(), revoked: [] as string[], created: 0, failCreate: 0 };
 jest.mock('@web/api/devices', () => ({
   createDevice: async () => {
+    if (mockDevices.failCreate > 0) {
+      mockDevices.failCreate--;
+      throw new TypeError('Network request failed');
+    }
     const id = String(mockDevices.next++);
     mockDevices.created++;
     mockDevices.registered.add(id);
@@ -81,6 +86,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 import { E2eeStoreUnusableError, forgetLocalDeviceIdentities, getCurrentDeviceId, getMachine, importRoomKeys, resetLocalE2eeStore } from '../machine';
 // eslint-disable-next-line import/first
 import { keyBackupActivity } from '../backupActivity';
+// eslint-disable-next-line import/first
+import { registerUserIdentity } from '@web/stores/federationIds';
 
 jest.setTimeout(60_000);
 
@@ -188,6 +195,9 @@ test('a store whose passphrase is gone is unusable, not silently replaced', asyn
   const err = await getMachine(USER).catch((e: unknown) => e);
   expect(err).toBeInstanceOf(E2eeStoreUnusableError);
   expect((err as E2eeStoreUnusableError).detail).toMatch(/passphrase/);
+  // It sticks, unlike a failure that can pass: every caller gets the same error, not a new
+  // open, until the person resets the store.
+  await expect(getMachine(USER)).rejects.toBe(err);
 });
 
 test('an open overtaken by a host crash hands its caller the reopen, not the crash', async () => {
@@ -203,6 +213,58 @@ test('an open overtaken by a host crash hands its caller the reopen, not the cra
   const machine = await opening;
   expect(machine.userId.toString()).toBe(`@${OTHER}:strafe.internal`);
   expect(await getMachine(OTHER)).toBe(machine);
+});
+
+test('a device request that did not go through is retried by the next call, not cached for the session', async () => {
+  // The first open after sign-in, on a flaky connection.
+  const FRESH = '302';
+  const created = mockDevices.created;
+  mockDevices.failCreate = 1;
+  await expect(getMachine(FRESH)).rejects.toThrow('Network request failed');
+  expect(mockLocal.get(`strafe_e2ee_device_id:${FRESH}`)).toBeUndefined();
+
+  const machine = await getMachine(FRESH);
+  expect(machine.userId.toString()).toBe(`@${FRESH}:strafe.internal`);
+  expect(mockDevices.created).toBe(created + 1);
+  expect(mockLocal.get(`strafe_e2ee_device_id:${FRESH}`)).toBe(machine.deviceId.toString());
+  expect(await getMachine(FRESH)).toBe(machine);
+});
+
+test('renamed identity: a failed device request leaves the old store for the retry, which starts the fresh device', async () => {
+  const RENAMED = '303';
+  const oldId = (await getMachine(RENAMED)).deviceId.toString();
+  // The same identity scope, now named @303:renamed.example: the store's account no longer matches.
+  registerUserIdentity({ id: RENAMED, origin_id: RENAMED, home_domain: 'renamed.example' });
+  await getMachine('302'); // switching users closes 303's machine, so the next call reopens it
+  mockDevices.failCreate = 1;
+  await expect(getMachine(RENAMED)).rejects.toThrow('Network request failed');
+  expect(mockLocal.get(`strafe_e2ee_device_id:${RENAMED}`)).toBe(oldId);
+  expect(mockDevices.revoked).not.toContain(oldId);
+  expect(await cryptoHost.call('store.inspect', { storeName: `strafe-e2ee-${RENAMED}` })).toMatchObject({ exists: true, marker: { deviceId: oldId } });
+
+  const machine = await getMachine(RENAMED);
+  const newId = machine.deviceId.toString();
+  expect(machine.userId.toString()).toBe(`@${RENAMED}:renamed.example`);
+  expect(newId).not.toBe(oldId);
+  expect(mockDevices.revoked).toContain(oldId);
+  expect(mockLocal.get(`strafe_e2ee_device_id:${RENAMED}`)).toBe(newId);
+  expect(mockLocal.get(`strafe_e2ee_store_device:${RENAMED}`)).toBe(newId);
+});
+
+test('a store discarded on purpose no longer counts as established when the open is retried', async () => {
+  // Device id lost, store kept, but the store's device was revoked meanwhile: the store goes,
+  // and then the device request fails. The retry must provision, not report the store missing.
+  const LOST = '304';
+  const oldId = (await getMachine(LOST)).deviceId.toString();
+  mockLocal.delete(`strafe_e2ee_device_id:${LOST}`);
+  mockDevices.registered.delete(oldId);
+  await getMachine('302');
+  mockDevices.failCreate = 1;
+  await expect(getMachine(LOST)).rejects.toThrow('Network request failed');
+
+  const machine = await getMachine(LOST);
+  expect(machine.deviceId.toString()).not.toBe(oldId);
+  expect(mockLocal.get(`strafe_e2ee_store_device:${LOST}`)).toBe(machine.deviceId.toString());
 });
 
 test('a legacy key import reports its start and end for the PIN sheet', async () => {
