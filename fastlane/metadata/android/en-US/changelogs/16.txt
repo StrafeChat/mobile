@@ -1,0 +1,1 @@
+Redesigned voice and video call screens with a floating control dock, active-speaker highlights, and a live call duration timer. Fixed an Android incoming-call modal leak, dialog keyboard avoidance and scrolling, unread banner readability, safe-area insets, reduced-motion transitions, and store compliance for F-Droid, Google Play, and iOS.
