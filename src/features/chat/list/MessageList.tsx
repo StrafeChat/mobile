@@ -699,20 +699,29 @@ function RoomMessageList({ roomId, spaceId: spaceIdProp, screen }: MessageListPr
         )}
 
         {banner ? (
-          <View style={[styles.banner, { backgroundColor: withAlpha(theme.colors.primary, 0.14), borderBottomColor: withAlpha(theme.colors.primary, 0.25) }]}>
-            <Touchable feedback="opacity" onPress={jumpToUnread} accessibilityRole="button" accessibilityHint={t('mobile.chat.jumpToUnread')} style={styles.bannerText}>
-              <Text variant="label" numberOfLines={1}>
-                {t('room.unread.count', {
-                  count: banner.capped ? banner.count + 1 : banner.count,
-                  shown: `${banner.count}${banner.capped ? '+' : ''}`,
-                  since: t('room.unread.since', {
-                    time: formatDate(banner.since, { hour: 'numeric', minute: '2-digit' }),
-                    date: formatDate(banner.since, { month: 'long', day: 'numeric', year: 'numeric' }),
-                  }),
-                })}
-              </Text>
-            </Touchable>
-            <Button title={t('room.unread.markAsRead')} size="sm" onPress={markAsRead} />
+          <View style={[styles.bannerWrap, { backgroundColor: theme.colors.card, borderBottomColor: withAlpha(theme.colors.primary, 0.3) }]}>
+            <View style={[styles.banner, { backgroundColor: withAlpha(theme.colors.primary, 0.14) }]}>
+              <Touchable
+                feedback="opacity"
+                onPress={jumpToUnread}
+                accessibilityRole="button"
+                accessibilityHint={t('mobile.chat.jumpToUnread')}
+                hitSlop={{ top: 4, bottom: 4 }}
+                style={styles.bannerText}
+              >
+                <Text variant="label" numberOfLines={1}>
+                  {t('room.unread.count', {
+                    count: banner.capped ? banner.count + 1 : banner.count,
+                    shown: `${banner.count}${banner.capped ? '+' : ''}`,
+                    since: t('room.unread.since', {
+                      time: formatDate(banner.since, { hour: 'numeric', minute: '2-digit' }),
+                      date: formatDate(banner.since, { month: 'long', day: 'numeric', year: 'numeric' }),
+                    }),
+                  })}
+                </Text>
+              </Touchable>
+              <Button title={t('room.unread.markAsRead')} size="sm" onPress={markAsRead} />
+            </View>
           </View>
         ) : null}
 
@@ -765,19 +774,21 @@ const styles = StyleSheet.create({
   /** Room for the "viewing older messages" bar over the last rows. */
   contentUnderBar: { paddingBottom: 56 },
   flexShrink: { flexShrink: 1 },
-  banner: {
+  bannerWrap: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  bannerText: { flex: 1, minWidth: 0, minHeight: 32, justifyContent: 'center' },
+  bannerText: { flex: 1, minWidth: 0, minHeight: 36, justifyContent: 'center' },
   olderBar: {
     position: 'absolute',
     left: 16,

@@ -22,7 +22,7 @@ import { openAdminDashboard } from '../navigation';
 import { userSettingsPath } from '../routes';
 import { settingsGroups } from '../sections';
 
-/** "Public beta · v1.2.3 (45)" - the app's own version, from the native build. */
+/** "Strafe · v1.2.3 (45)" - the app's own version, from the native build. */
 export function appVersionLabel(): string {
   const version = Application.nativeApplicationVersion ?? '0.0.0';
   const build = Application.nativeBuildVersion;

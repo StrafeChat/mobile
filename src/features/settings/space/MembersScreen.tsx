@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate, t } from '@web/i18n/t';
 import { banSpaceMember, kickSpaceMember, setMemberSpaceRoles, type SpaceMember, type SpaceRole } from '@web/api/spaces';
 import { compareRolesHighestFirst, customRolesHighestFirst } from '@web/lib/roleOrder';
@@ -227,6 +228,8 @@ function EditRolesSheet({
 function Members({ data, setError }: { data: SpaceSettingsData; setError: (m: string) => void }) {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
   const [sort, setSort] = useState<MemberSort>('joined_desc');
   const [rolesTarget, setRolesTarget] = useState<SpaceMember | null>(null);
   const [banTarget, setBanTarget] = useState<SpaceMember | null>(null);
@@ -345,10 +348,16 @@ function Members({ data, setError }: { data: SpaceSettingsData; setError: (m: st
         ListHeaderComponent={header}
         ListEmptyComponent={data.membersLoading ? <Spinner fill /> : <EmptyState icon="fa-solid fa-user-group" body={t('spaceSettings.members.none')} />}
         ListFooterComponent={canKick || canBan ? <Text variant="caption" style={{ padding: 16 }}>{t('spaceSettings.members.hierarchyHint')}</Text> : null}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => <MemberCell member={item} roles={customOf(item)} isOwner={isOwner(item.id)} onPress={hasMenu(item) ? () => openMenu(item) : undefined} />}
-        onRefresh={() => void loadSpaceMembers(data.spaceId).catch(() => undefined)}
-        refreshing={false}
+        onRefresh={() => {
+          setRefreshing(true);
+          void loadSpaceMembers(data.spaceId)
+            .catch(() => undefined)
+            .finally(() => setRefreshing(false));
+        }}
+        refreshing={refreshing}
       />
       <EditRolesSheet data={data} member={rolesTarget} onClose={() => setRolesTarget(null)} />
       <TextPromptSheet

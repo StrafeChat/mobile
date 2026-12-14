@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.version        = '1.0.0'
   s.summary        = 'Strafe push notifications: Web Push keys, decryption and rendering'
   s.description    = 'Native half of Strafe push notifications for iOS (APNs + Notification Service Extension).'
-  s.license        = 'GPL-3.0-only'
+  s.license        = 'AGPL-3.0-only'
   s.author         = 'StrafeChat'
   s.homepage       = 'https://github.com/StrafeChat/mobile'
   s.platforms      = {

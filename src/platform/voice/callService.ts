@@ -2,7 +2,7 @@
  * Keeping a call alive in the background.
  *
  * iOS keeps the app running while its audio session is active (UIBackgroundModes `audio`
- * and `voip` in app.json); nothing to do here. Android stops a backgrounded app's
+ * in app.json); nothing to do here. Android stops a backgrounded app's
  * microphone and camera unless a foreground service of the matching type is running, so
  * while a call is up this starts one - `StrafeCallService`, generated into the Android
  * project by plugins/withStrafeCallService.js (a Service with

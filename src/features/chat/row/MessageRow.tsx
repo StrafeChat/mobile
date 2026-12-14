@@ -312,7 +312,7 @@ function UserMessageRow({ item, msg }: { item: MessageItem; msg: DecryptedMessag
         <FlashOverlay key={`f:${msg.id}`} id={msg.id} />
         {!compact ? (
           <View style={styles.gutter}>
-            {msg.reply_to_id ? <View pointerEvents="none" style={[styles.spine, { borderColor: withAlpha(theme.colors.border, 0.9), borderTopLeftRadius: theme.radii.md }]} /> : null}
+            {msg.reply_to_id ? <View pointerEvents="none" style={[styles.spine, { borderColor: withAlpha(theme.colors.border, 0.9), borderTopStartRadius: theme.radii.md }]} /> : null}
             {item.showHeader ? (
               <Touchable
                 feedback="opacity"
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   continuation: { paddingVertical: 1 },
   gutter: { width: AVATAR_PX, alignItems: 'center' },
   gutterTime: { fontSize: 10, lineHeight: 21, fontVariant: ['tabular-nums'] },
-  spine: { position: 'absolute', left: AVATAR_PX / 2, top: 10, height: 14, width: AVATAR_PX / 2 + AVATAR_GAP - 2, borderLeftWidth: 2, borderTopWidth: 2 },
+  spine: { position: 'absolute', start: AVATAR_PX / 2, top: 10, height: 14, width: AVATAR_PX / 2 + AVATAR_GAP - 2, borderStartWidth: 2, borderTopWidth: 2 },
   avatarAfterReply: { marginTop: 24 },
   content: { flex: 1, minWidth: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 1, minWidth: 0 },

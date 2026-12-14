@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     borderStartWidth: StyleSheet.hairlineWidth,
-    borderTopStartRadius: 12,
+    borderTopStartRadius: 18,
     overflow: 'hidden',
   },
 });

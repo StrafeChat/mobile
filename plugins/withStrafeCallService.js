@@ -17,7 +17,7 @@
  *   permissions.
  *
  * The Kotlin sources are templates in ./strafe-call-service/android; the JavaScript side is
- * src/platform/voice/callService.ts. iOS needs nothing: UIBackgroundModes audio + voip.
+ * src/platform/voice/callService.ts. iOS needs nothing: UIBackgroundModes audio.
  *
  * Usage in app.json: "plugins": ["./plugins/withStrafeCallService"]
  */

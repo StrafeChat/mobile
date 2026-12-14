@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { getInvitePreview, joinSpaceByInvite, parseInviteCode, type InvitePreview } from '@web/api/spaces';
 import { addOrUpdateSpace, spaces } from '@web/stores/spaces';
@@ -58,6 +59,7 @@ type State = { status: 'loading' } | { status: 'invalid' } | { status: 'ready'; 
 
 export function InviteScreen({ code }: { code: string }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const session = useSession();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [joining, setJoining] = useState(false);
@@ -122,7 +124,7 @@ export function InviteScreen({ code }: { code: string }) {
     const memberOf = memberSpaceId(preview, mine, parseInviteCode(code)?.domain ?? '');
     const domain = sp.federation?.origin_domain;
     body = (
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
         <View style={[styles.card, { borderRadius: theme.radii.xl, borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
           <Text variant="overline">{t('invite.youAreInvited')}</Text>
           <View style={styles.identity}>

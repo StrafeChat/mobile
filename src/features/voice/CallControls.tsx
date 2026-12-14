@@ -39,6 +39,8 @@ export interface ControlButtonProps {
   icon: string;
   label: string;
   tone?: ControlTone;
+  /** Distinct squircle shape for the primary hang-up action. */
+  shape?: 'circle' | 'squircle';
   /** Toggle state for screen readers (on = selected). */
   selected?: boolean;
   disabled?: boolean;
@@ -49,7 +51,7 @@ export interface ControlButtonProps {
 }
 
 /** A round call control (the web's 44 px stage buttons, a little larger for thumbs). */
-export function ControlButton({ icon, label, tone = 'idle', selected, disabled, size = 52, onPress, onLongPress, testID }: ControlButtonProps) {
+export function ControlButton({ icon, label, tone = 'idle', shape = 'circle', selected, disabled, size = 52, onPress, onLongPress, testID }: ControlButtonProps) {
   const theme = useTheme();
   const c = theme.colors;
   const palette =
@@ -58,6 +60,7 @@ export function ControlButton({ icon, label, tone = 'idle', selected, disabled, 
       : tone === 'on'
         ? { bg: c.primary, fg: c.primaryForeground, pressed: c.primaryHover }
         : { bg: c.secondary, fg: c.secondaryForeground, pressed: c.accent };
+  const radius = shape === 'squircle' ? Math.round(size * 0.34) : size / 2;
   return (
     <Touchable
       testID={testID}
@@ -71,7 +74,7 @@ export function ControlButton({ icon, label, tone = 'idle', selected, disabled, 
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2,
+        borderRadius: radius,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: palette.bg,
@@ -163,12 +166,13 @@ export interface CallControlsProps {
 }
 
 export function CallControls({ roomId, kind, session: s, perms, absentIds, onLeave }: CallControlsProps) {
+  const theme = useTheme();
   const settings = useCallSettings();
   const picked = useExternalStore(pickedRouteStore);
   const { width } = useWindowDimensions();
-  // Six buttons on one row at any phone width (the screen pads 16 a side; tablets cap at 560).
-  const gap = 10;
-  const size = Math.max(40, Math.min(58, Math.floor((Math.min(width - 32, 560) - 5 * gap) / 6)));
+  // Six buttons on one row inside the floating dock pill (screen pads 16 a side, dock pads 12 a side).
+  const gap = 8;
+  const size = Math.max(40, Math.min(54, Math.floor((Math.min(width - 56, 536) - 5 * gap) / 6)));
   const micOff = s.selfMute || s.selfDeaf || s.serverMute || s.suppress;
   const deafened = s.selfDeaf || s.serverDeaf;
   const route = currentRoute(settings.speakerphone, picked);
@@ -220,91 +224,113 @@ export function CallControls({ roomId, kind, session: s, perms, absentIds, onLea
   ];
 
   return (
-    <View style={{ alignItems: 'center', gap: 14 }}>
+    <View style={{ alignItems: 'center', gap: 12 }}>
       {settings.inputMode === 'ptt' ? <PushToTalkButton disabled={micOff} /> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap, flexWrap: 'wrap' }}>
-        <ControlButton
-          testID="voice-camera"
-          size={size}
-          icon={s.camera ? 'video' : 'video-slash'}
-          label={s.camera ? t('voice.cameraOff') : t('voice.cameraOn')}
-          tone={s.camera ? 'on' : 'idle'}
-          selected={s.camera}
-          disabled={!videoOk}
-          onPress={() => {
-            haptics.toggle(!s.camera);
-            void toggleCameraFromUi();
-          }}
-          onLongPress={
-            s.camera
-              ? () => {
-                  haptics.longPress();
-                  void switchCamera();
-                }
-              : undefined
-          }
-        />
-        <ControlButton
-          testID="voice-mute"
-          size={size}
-          icon={micOff ? 'microphone-slash' : 'microphone'}
-          label={micOff ? t('voice.unmute') : t('voice.mute')}
-          tone={micOff ? 'off' : 'idle'}
-          selected={micOff}
-          disabled={s.serverMute || s.suppress}
-          onPress={() => {
-            haptics.toggle(micOff);
-            toggleMute();
-          }}
-        />
-        <ControlButton
-          testID="voice-deafen"
-          size={size}
-          icon={deafened ? 'volume-xmark' : 'headphones'}
-          label={s.selfDeaf ? t('voice.undeafen') : t('voice.deafen')}
-          tone={deafened ? 'off' : 'idle'}
-          selected={s.selfDeaf}
-          disabled={s.serverDeaf}
-          onPress={() => {
-            haptics.toggle(!s.selfDeaf);
-            toggleDeafen();
-          }}
-        />
-        <ControlButton
-          testID="voice-speaker"
-          size={size}
-          icon={routeIcon(route)}
-          label={`${t('mobile.voice.audioOutput')}: ${routeLabel(route)}`}
-          tone={route === 'speaker' ? 'on' : 'idle'}
-          selected={route === 'speaker'}
-          onPress={() => void pressSpeakerButton().catch(routeFailed)}
-          onLongPress={() => {
-            haptics.longPress();
-            void chooseAudioRoute().catch(routeFailed);
-          }}
-        />
-        <ControlButton
-          testID="voice-more"
-          size={size}
-          icon="ellipsis"
-          label={t('mobile.ui.moreOptions')}
-          onPress={() => {
-            haptics.selection();
-            void showActionSheet(moreEntries());
-          }}
-        />
-        <ControlButton
-          testID="voice-leave"
-          size={size}
-          icon="phone-slash"
-          label={t('voice.leave')}
-          tone="off"
-          onPress={() => {
-            haptics.impact('medium');
-            onLeave?.();
-            void leaveVoiceRoom();
-          }}
-        />
+      <View
+        style={{
+          width: '100%',
+          alignItems: 'center',
+          paddingTop: 8,
+          paddingBottom: 12,
+          paddingHorizontal: 12,
+          borderRadius: theme.radii.xl + 4,
+          backgroundColor: theme.colors.card,
+          borderWidth: 1,
+          borderColor: withAlpha(theme.colors.border, 0.9),
+          shadowColor: '#000',
+          shadowOpacity: 0.28,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 8,
+          gap: 10,
+        }}
+      >
+        <View style={{ width: 32, height: 4, borderRadius: 2, backgroundColor: withAlpha(theme.colors.mutedForeground, 0.25) }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap, flexWrap: 'wrap' }}>
+          <ControlButton
+            testID="voice-camera"
+            size={size}
+            icon={s.camera ? 'video' : 'video-slash'}
+            label={s.camera ? t('voice.cameraOff') : t('voice.cameraOn')}
+            tone={s.camera ? 'on' : 'idle'}
+            selected={s.camera}
+            disabled={!videoOk}
+            onPress={() => {
+              haptics.toggle(!s.camera);
+              void toggleCameraFromUi();
+            }}
+            onLongPress={
+              s.camera
+                ? () => {
+                    haptics.longPress();
+                    void switchCamera();
+                  }
+                : undefined
+            }
+          />
+          <ControlButton
+            testID="voice-mute"
+            size={size}
+            icon={micOff ? 'microphone-slash' : 'microphone'}
+            label={micOff ? t('voice.unmute') : t('voice.mute')}
+            tone={micOff ? 'off' : 'idle'}
+            selected={micOff}
+            disabled={s.serverMute || s.suppress}
+            onPress={() => {
+              haptics.toggle(micOff);
+              toggleMute();
+            }}
+          />
+          <ControlButton
+            testID="voice-deafen"
+            size={size}
+            icon={deafened ? 'volume-xmark' : 'headphones'}
+            label={s.selfDeaf ? t('voice.undeafen') : t('voice.deafen')}
+            tone={deafened ? 'off' : 'idle'}
+            selected={s.selfDeaf}
+            disabled={s.serverDeaf}
+            onPress={() => {
+              haptics.toggle(!s.selfDeaf);
+              toggleDeafen();
+            }}
+          />
+          <ControlButton
+            testID="voice-speaker"
+            size={size}
+            icon={routeIcon(route)}
+            label={`${t('mobile.voice.audioOutput')}: ${routeLabel(route)}`}
+            tone={route === 'speaker' ? 'on' : 'idle'}
+            selected={route === 'speaker'}
+            onPress={() => void pressSpeakerButton().catch(routeFailed)}
+            onLongPress={() => {
+              haptics.longPress();
+              void chooseAudioRoute().catch(routeFailed);
+            }}
+          />
+          <ControlButton
+            testID="voice-more"
+            size={size}
+            icon="ellipsis"
+            label={t('mobile.ui.moreOptions')}
+            onPress={() => {
+              haptics.selection();
+              void showActionSheet(moreEntries());
+            }}
+          />
+          <ControlButton
+            testID="voice-leave"
+            size={size}
+            shape="squircle"
+            icon="phone-slash"
+            label={t('voice.leave')}
+            tone="off"
+            onPress={() => {
+              haptics.impact('medium');
+              onLeave?.();
+              void leaveVoiceRoom();
+            }}
+          />
+        </View>
       </View>
     </View>
   );

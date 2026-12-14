@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { createSpace } from '@web/api/spaces';
 import { addOrUpdateSpace } from '@web/stores/spaces';
@@ -132,11 +133,12 @@ function JoinForm() {
 
 export function CreateSpaceScreen({ initialMode = 'create' }: { initialMode?: CreateSpaceMode }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<CreateSpaceMode>(initialMode);
   return (
     <View style={[styles.fill, { backgroundColor: theme.colors.background }]}>
       <Header title={mode === 'create' ? t('home.createSpace') : t('invite.joinSpace')} onBack={goBack} />
-      <KeyboardAwareScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bottomOffset={24}>
+      <KeyboardAwareScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" bottomOffset={24}>
         <View style={styles.inner}>
           <SegmentedControl<CreateSpaceMode>
             value={mode}

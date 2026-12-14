@@ -36,9 +36,16 @@ export default function MainLayout() {
     <>
       {/* Leaving a screen for another (a thread, a profile, settings) puts the keyboard away, so
           Android has no focused field to bring it back for on the way back. */}
-      <Stack screenListeners={{ blur: () => dismissKeyboard() }} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background, ...sides } }}>
+      <Stack
+        screenListeners={{ blur: () => dismissKeyboard() }}
+        screenOptions={{
+          headerShown: false,
+          animation: theme.reduceMotion ? 'none' : 'default',
+          contentStyle: { backgroundColor: theme.colors.background, ...sides },
+        }}
+      >
         <Stack.Screen name="index" />
-        <Stack.Screen name="media" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
+        <Stack.Screen name="media" options={{ animation: theme.reduceMotion ? 'none' : 'fade', contentStyle: { backgroundColor: '#000' } }} />
         <Stack.Screen name="oauth2/authorize" options={{ presentation: 'modal' }} />
       </Stack>
       <RoomHosts />

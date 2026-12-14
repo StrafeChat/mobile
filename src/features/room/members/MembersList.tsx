@@ -220,7 +220,7 @@ export function MembersList({ roomId, spaceId, inSheet, safeTop }: MembersListPr
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: insets.bottom + 16, paddingHorizontal: 4 }}
-        refreshControl={sid && !inSheet ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.colors.primary} colors={[theme.colors.primary]} /> : undefined}
+        refreshControl={sid && !inSheet ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.colors.primary} colors={[theme.colors.primary]} progressBackgroundColor={theme.colors.card} /> : undefined}
         renderItem={({ item }) =>
           item.kind === 'header' ? (
             <SectionHeader label={item.label} count={item.count} />

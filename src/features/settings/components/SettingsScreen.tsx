@@ -99,7 +99,7 @@ export function SettingsScreen({
         </View>
       )}
       {footer ? (
-        <KeyboardStickyView offset={{ opened: 0, closed: 0 }}>
+        <KeyboardStickyView offset={{ opened: insets.bottom, closed: 0 }}>
           <View
             style={{
               paddingHorizontal: 12,

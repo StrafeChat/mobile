@@ -4,7 +4,7 @@
  * _few/_many/_other where the others use _one/_other.
  */
 export default {
-  versionLine: 'Beta pública · v{{version}}',
+  versionLine: 'Strafe · v{{version}}',
   editProfileHint: 'Abre Mi cuenta',
   noResults: 'Ningún ajuste coincide con «{{query}}».',
   logOutConfirm: 'Tendrás que volver a iniciar sesión para usar Strafe en este dispositivo.',

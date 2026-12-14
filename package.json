@@ -1,7 +1,7 @@
 {
   "name": "strafe-mobile",
   "main": "index.ts",
-  "version": "0.1.0",
+  "version": "0.5.3",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo/ui": "~57.0.22",
@@ -106,7 +106,7 @@
     "build:captcha": "node src/features/auth/captcha/vendor/build.mjs"
   },
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "AGPL-3.0-only",
   "expo": {
     "install": {
       "exclude": [
@@ -114,6 +114,9 @@
       ]
     },
     "autolinking": {
+      "exclude": [
+        "expo-background-task"
+      ],
       "android": {
         "buildFromSource": [
           ".*"

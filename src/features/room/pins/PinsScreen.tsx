@@ -127,6 +127,7 @@ export function PinsScreen() {
                 }}
                 tintColor={theme.colors.primary}
                 colors={[theme.colors.primary]}
+                progressBackgroundColor={theme.colors.card}
               />
             }
             ListEmptyComponent={<EmptyState icon="thumbtack" body={t('room.pinnedEmpty')} size="page" />}

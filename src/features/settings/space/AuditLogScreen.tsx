@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate, t } from '@web/i18n/t';
 import { AUDIT_ACTION_TYPES, listSpaceAuditLog, type AuditLogEntry, type UserSummary } from '@web/api/spaces';
 import { useTheme } from '@/theme';
@@ -138,12 +139,14 @@ function AuditLog({ data, setError }: { data: SpaceSettingsData; setError: (m: s
   }, [load, action]);
 
   const lookups = useMemo(() => auditLookups(users, data.roles, data.rooms, data.members), [users, data.roles, data.rooms, data.members]);
+  const insets = useSafeAreaInsets();
 
   return (
     <FlashList
       data={entries}
       keyExtractor={(e) => e.id}
       extraData={expanded}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
       refreshing={refreshing}
       onRefresh={() => void load(true, { action, pull: true })}
       onEndReachedThreshold={0.5}

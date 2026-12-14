@@ -10,6 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { joinDiscoverSpace, listDiscoverBots, listDiscoverSpaces, type DiscoverEntry } from '@web/api/discover';
 import { getSpace } from '@web/api/spaces';
@@ -158,6 +159,7 @@ const BotCard = memo(function BotCard({ entry }: { entry: DiscoverEntry }) {
 
 export function DiscoverScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<DiscoverTab>('spaces');
   const [scope, setScope] = useState<DiscoverScope>('all');
@@ -280,7 +282,7 @@ export function DiscoverScreen() {
               />
             )
           }
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 32 }]}
           // The search field lives in the list header: a tap on a card's button works with the
           // keyboard up, and scrolling puts the keyboard away.
           keyboardShouldPersistTaps="handled"

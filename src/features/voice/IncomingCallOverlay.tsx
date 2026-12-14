@@ -10,7 +10,7 @@
  * backgrounded or closed app (see the voice engine's open issues).
  */
 import { useEffect, useState } from 'react';
-import { Modal, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { useIncomingCall } from '@/data/voice';
@@ -30,8 +30,17 @@ export function IncomingCallOverlay() {
   // Keep the last call's content while the modal fades out.
   const [shown, setShown] = useState(incoming);
   useEffect(() => {
-    if (incoming) setShown(incoming);
-  }, [incoming]);
+    if (incoming) {
+      setShown(incoming);
+      return;
+    }
+    // Modal.onDismiss is iOS-only; clear shown on Android once the fade completes so
+    // IncomingCallBody and PulseRings's Animated.loop do not leak inside the hidden modal.
+    if (Platform.OS !== 'ios' && shown) {
+      const timer = setTimeout(() => setShown(null), reduce ? 0 : 280);
+      return () => clearTimeout(timer);
+    }
+  }, [incoming, reduce, shown]);
 
   return (
     <Modal
@@ -83,24 +92,47 @@ function IncomingCallBody({ roomId, startedBy }: { roomId: string; startedBy: st
         backgroundColor: theme.colors.background,
         paddingTop: insets.top + 24,
         paddingBottom: insets.bottom + 28,
-        paddingHorizontal: 24,
+        paddingLeft: Math.max(24, insets.left + 16),
+        paddingRight: Math.max(24, insets.right + 16),
         alignItems: 'center',
         justifyContent: 'space-between',
       }}
     >
-      <View style={{ alignItems: 'center', gap: 6 }}>
+      <View style={{ alignItems: 'center', gap: 8 }}>
         <Text variant="overline" accessibilityRole="header">
           {t('voice.incoming.title')}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: withAlpha(theme.colors.primary, 0.14),
+            borderWidth: 1,
+            borderColor: withAlpha(theme.colors.primary, 0.25),
+          }}
+        >
           <Icon name="lock" size={10} color={theme.colors.primary} />
-          <Text variant="caption">{t('voice.e2ee')}</Text>
+          <Text variant="caption" color={theme.colors.primary} weight="medium">
+            {t('voice.e2ee')}
+          </Text>
         </View>
       </View>
 
-      <View style={{ alignItems: 'center', gap: 20, maxWidth: 420 }} accessible accessibilityLabel={`${t('voice.incoming.title')}. ${subtitle}`} accessibilityLiveRegion="assertive">
+      <View style={{ alignItems: 'center', gap: 22, maxWidth: 420 }} accessible accessibilityLabel={`${t('voice.incoming.title')}. ${subtitle}`} accessibilityLiveRegion="assertive">
         <PulseRings color={withAlpha(theme.colors.primary, 0.5)} size={avatarSize}>
-          <Avatar uri={callerView?.avatar} name={callerName} user={{ userId: startedBy, originId: caller?.origin_id }} size={avatarSize} />
+          <View
+            style={{
+              padding: 4,
+              borderRadius: (avatarSize + 8) / 2,
+              backgroundColor: withAlpha(theme.colors.primary, 0.18),
+            }}
+          >
+            <Avatar uri={callerView?.avatar} name={callerName} user={{ userId: startedBy, originId: caller?.origin_id }} size={avatarSize} />
+          </View>
         </PulseRings>
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Text variant="title" align="center" numberOfLines={2}>
@@ -112,7 +144,21 @@ function IncomingCallBody({ roomId, startedBy }: { roomId: string; startedBy: st
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', alignSelf: 'stretch', maxWidth: 420, width: '100%' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-evenly',
+          alignSelf: 'stretch',
+          maxWidth: 420,
+          width: '100%',
+          paddingVertical: 14,
+          paddingHorizontal: 8,
+          borderRadius: theme.radii.xl,
+          backgroundColor: withAlpha(theme.colors.card, 0.85),
+          borderWidth: 1,
+          borderColor: withAlpha(theme.colors.border, 0.8),
+        }}
+      >
         <CallAction
           testID="voice-incoming-decline"
           icon="phone-slash"

@@ -203,13 +203,20 @@ export function SwipeShell({ nav, content, members }: SwipeShellProps) {
   const dragging = useSharedValue(0);
 
   // Store -> animation: any change of panel made outside a drag (a tap, a notification, the
-  // back button) animates there.
+  // back button) animates there (or snaps when reduced motion is on).
+  const reduceMotion = theme.reduceMotion;
   useEffect(() => {
-    if (!dragging.value) progress.value = withTiming(panel === 'content' ? 1 : 0, settle);
-  }, [panel, progress, dragging]);
+    if (!dragging.value) {
+      const target = panel === 'content' ? 1 : 0;
+      progress.value = reduceMotion ? target : withTiming(target, settle);
+    }
+  }, [panel, progress, dragging, reduceMotion]);
   useEffect(() => {
-    if (!dragging.value) drawer.value = withTiming(membersOpen ? 1 : 0, settle);
-  }, [membersOpen, drawer, dragging]);
+    if (!dragging.value) {
+      const target = membersOpen ? 1 : 0;
+      drawer.value = reduceMotion ? target : withTiming(target, settle);
+    }
+  }, [membersOpen, drawer, dragging, reduceMotion]);
   useEffect(() => {
     canMembers.value = membersAvailable ? 1 : 0;
     // A phone's drawer closes with its conversation. A tablet's column is a standing choice:
@@ -270,8 +277,8 @@ export function SwipeShell({ nav, content, members }: SwipeShellProps) {
       dragging.value = 0;
       const start = { progress: startProgress.value, drawer: startDrawer.value, canMembers: canMembers.value === 1 };
       const plan = releasePlan(start, e.translationX, e.velocityX, geo);
-      progress.value = withTiming(plan.progress, settle);
-      drawer.value = withTiming(plan.drawer, settle);
+      progress.value = reduceMotion ? plan.progress : withTiming(plan.progress, settle);
+      drawer.value = reduceMotion ? plan.drawer : withTiming(plan.drawer, settle);
       if (plan.action) runOnJS(commitRelease)(plan.action);
     };
     const onFinalize = () => {
@@ -309,7 +316,7 @@ export function SwipeShell({ nav, content, members }: SwipeShellProps) {
       .onFinalize(onFinalize);
 
     return { pan, edge, root: Gesture.Race(edge, pan) };
-  }, [wide, width, drawerWidth, progress, drawer, startProgress, startDrawer, canMembers, dragging]);
+  }, [wide, width, drawerWidth, progress, drawer, startProgress, startDrawer, canMembers, dragging, reduceMotion]);
 
   // On a wide screen everything sits still (identity transforms); the same styles drive both
   // layouts so the panels never change places in the tree.

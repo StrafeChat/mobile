@@ -94,14 +94,31 @@ jobs:
           STRAFE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           STRAFE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
-      - name: Name the APK after the version
+      - name: Build Google Play AAB (play)
+        if: matrix.distribution == 'play'
+        working-directory: android
+        env:
+          STRAFE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          STRAFE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STRAFE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Name the release artifacts after the version
         run: |
           version=$(node -p "require('./app.json').expo.version")
           mv android/app/build/outputs/apk/release/app-release.apk "strafe-$version${{ matrix.suffix }}-${GITHUB_SHA::7}.apk"
+          if [ "${{ matrix.distribution }}" = "play" ]; then
+            mv android/app/build/outputs/bundle/release/app-release.aab "strafe-$version-${GITHUB_SHA::7}.aab"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: strafe-*.apk
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: matrix.distribution == 'play'
+        with:
+          name: strafe-android-play-aab
+          path: strafe-*.aab
           retention-days: 30
 
   ios:

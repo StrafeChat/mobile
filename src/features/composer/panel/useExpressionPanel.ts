@@ -336,14 +336,14 @@ export function useExpressionPanel({ inputRef, aboveHeight, maxHeight }: Express
           if (extra.value < -base.value * 0.35 || (v > FLING && extra.value <= 0)) {
             runOnJS(close)();
           } else if (v < -FLING || (v <= FLING && extra.value > maxExtra * 0.4)) {
-            extra.value = withTiming(maxExtra, SLIDE);
+            extra.value = reduceMotion ? maxExtra : withTiming(maxExtra, SLIDE);
             runOnJS(setExpanded)(true);
           } else {
-            extra.value = withTiming(0, SLIDE);
+            extra.value = reduceMotion ? 0 : withTiming(0, SLIDE);
             runOnJS(setExpanded)(false);
           }
         }),
-    [dragStart, extra, base, maxTotal, close],
+    [dragStart, extra, base, maxTotal, close, reduceMotion],
   );
 
   const spacerStyle = useAnimatedStyle(() => ({

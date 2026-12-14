@@ -45,6 +45,7 @@ export function VoiceUserSheetHost() {
         closeVoiceUserSheet();
         setShown(null);
       }}
+      scrollable
       padded={false}
       testID="voice-user-sheet"
     >

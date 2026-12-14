@@ -15,6 +15,7 @@ import { openCallScreen } from './callView';
 import { useOtherOccupants } from './hooks';
 import { joinVoiceFromUi, joiningStore } from './join';
 import { avatarOverflow } from './model';
+import { PulseDot } from './Pulse';
 
 export function RoomCallBanner({ roomId }: { roomId: string }) {
   const theme = useTheme();
@@ -40,7 +41,10 @@ export function RoomCallBanner({ roomId }: { roomId: string }) {
         borderBottomColor: withAlpha(theme.colors.success, 0.3),
       }}
     >
-      <Icon name={connected ? 'phone-volume' : 'phone'} size={14} color={theme.colors.success} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <PulseDot color={theme.colors.success} />
+        <Icon name={connected ? 'phone-volume' : 'phone'} size={14} color={theme.colors.success} />
+      </View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text variant="label" weight="semibold" numberOfLines={1}>
           {connected ? t('mobile.voice.inThisCall') : t('mobile.voice.callInProgress')}

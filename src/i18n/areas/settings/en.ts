@@ -5,7 +5,7 @@
  */
 export default {
   // Shell and shared
-  versionLine: 'Public beta · v{{version}}',
+  versionLine: 'Strafe · v{{version}}',
   editProfileHint: 'Opens My Account',
   noResults: 'No settings match "{{query}}".',
   logOutConfirm: 'You will need to sign in again to use Strafe on this device.',

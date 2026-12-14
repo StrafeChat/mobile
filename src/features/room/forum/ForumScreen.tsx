@@ -360,6 +360,7 @@ export function ForumScreen() {
               onRefresh={() => void refresh()}
               tintColor={theme.colors.primary}
               colors={[theme.colors.primary]}
+              progressBackgroundColor={theme.colors.card}
             />
           }
           renderItem={({ item }) => {
@@ -378,10 +379,12 @@ export function ForumScreen() {
               case 'empty':
                 return (
                   <EmptyState
-                    icon="comments"
+                    icon={failed ? 'triangle-exclamation' : 'comments'}
                     body={failed ? t('forum.loadFailed') : tagFilter.length ? t('forum.noMatches') : t('forum.empty')}
                     action={
-                      canPost && !failed && !tagFilter.length ? (
+                      failed ? (
+                        <Button title={t('common.retry')} variant="outline" size="sm" onPress={() => void refresh()} />
+                      ) : canPost && !tagFilter.length ? (
                         <Button title={t('forum.startFirst')} icon="plus" size="sm" onPress={newPost} />
                       ) : undefined
                     }

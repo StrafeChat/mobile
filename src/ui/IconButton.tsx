@@ -106,7 +106,7 @@ export function IconButton({
     >
       <Icon name={icon} size={GLYPH[size]} color={color ?? col.fg} />
       {badge && badge > 0 ? (
-        <View style={{ position: 'absolute', top: -4, right: -4 }} pointerEvents="none">
+        <View style={{ position: 'absolute', top: -4, end: -4 }} pointerEvents="none">
           <Badge count={badge} tone="danger" ringColor={theme.colors.card} />
         </View>
       ) : null}

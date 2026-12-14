@@ -114,6 +114,7 @@ function Chip({ label, icon, active, onPress, onClear }: { label: string; icon: 
         accessibilityRole="button"
         accessibilityLabel={label}
         feedback="opacity"
+        hitSlop={{ top: 4, bottom: 4 }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingStart: 12, paddingEnd: onClear ? 4 : 12, minHeight: 36 }}
       >
         <Icon name={icon} size={12} tone={active ? 'primary' : 'muted'} />

@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate, t } from '@web/i18n/t';
 import { listSpaceBans, unbanSpaceMember, type SpaceBan } from '@web/api/spaces';
 import { confirmDialog } from '@web/stores/confirmDialog';
@@ -23,6 +24,7 @@ export function filterBans(bans: readonly SpaceBan[], query: string): SpaceBan[]
 }
 
 function Bans({ data, setError }: { data: SpaceSettingsData; setError: (m: string) => void }) {
+  const insets = useSafeAreaInsets();
   const bans = useLoad(async () => [...(await listSpaceBans(data.spaceId))].sort((a, b) => b.created_at.localeCompare(a.created_at)), [data.spaceId]);
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -57,6 +59,8 @@ function Bans({ data, setError }: { data: SpaceSettingsData; setError: (m: strin
     <FlashList
       data={list}
       keyExtractor={(b) => b.user_id}
+      extraData={busyId}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
       keyboardShouldPersistTaps="handled"
       refreshing={bans.refreshing}
       onRefresh={() => void bans.reload()}

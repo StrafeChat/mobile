@@ -68,9 +68,9 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
   const title = tile.kind === 'screen' ? t('voice.screenOf', { name: tile.name }) : tile.name;
   const label = [title, ...statusParts].join(', ');
 
-  const ringColor = speaking ? theme.colors.success : focused ? withAlpha(theme.colors.primary, 0.6) : 'transparent';
+  const ringColor = speaking ? theme.colors.success : focused ? withAlpha(theme.colors.primary, 0.7) : withAlpha(theme.colors.border, 0.5);
   const avatarPx = avatarSize(width, height, compact, focused);
-  const badgeBox = compact ? 20 : 24;
+  const badgeBox = compact ? 22 : 26;
 
   return (
     <Touchable
@@ -85,10 +85,10 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
       style={{
         width,
         height,
-        borderRadius: theme.radii.lg,
+        borderRadius: compact ? theme.radii.lg : theme.radii.xl,
         overflow: 'hidden',
         backgroundColor: TILE_SCRIM,
-        borderWidth: 2,
+        borderWidth: speaking ? 2.5 : 1.5,
         borderColor: ringColor,
         alignItems: 'center',
         justifyContent: 'center',
@@ -116,7 +116,19 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
           ) : null}
         </View>
       ) : (
-        <Avatar uri={tile.avatar} name={tile.name} user={tile.userId} size={avatarPx} />
+        <View
+          style={
+            speaking
+              ? {
+                  padding: 4,
+                  borderRadius: (avatarPx + 8) / 2,
+                  backgroundColor: withAlpha(theme.colors.success, 0.24),
+                }
+              : undefined
+          }
+        >
+          <Avatar uri={tile.avatar} name={tile.name} user={tile.userId} size={avatarPx} />
+        </View>
       )}
 
       {showVideo ? (
@@ -133,24 +145,25 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
         pointerEvents="none"
         style={{
           position: 'absolute',
-          start: 6,
-          bottom: 6,
-          maxWidth: Math.max(40, width - (compact ? 12 : 120)),
+          start: compact ? 6 : 10,
+          bottom: compact ? 6 : 10,
+          maxWidth: Math.max(40, width - (compact ? 12 : 128)),
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 4,
-          borderRadius: theme.radii.sm,
+          gap: 5,
+          borderRadius: 999,
           backgroundColor: CHIP_SCRIM,
-          paddingHorizontal: 6,
-          paddingVertical: 3,
+          paddingHorizontal: compact ? 8 : 10,
+          paddingVertical: compact ? 3 : 4,
         }}
       >
+        {speaking ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.success }} /> : null}
         {tile.kind === 'screen' ? <Icon name="display" size={10} color={chipText} /> : null}
-        <Text variant="caption" color={chipText} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Text variant="caption" color={chipText} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
           {title}
         </Text>
         {tile.isLocal && tile.kind === 'user' && !compact ? (
-          <Text variant="caption" color={withAlpha(chipText, 0.6)}>
+          <Text variant="caption" color={withAlpha(chipText, 0.65)}>
             · {t('voice.you')}
           </Text>
         ) : null}
@@ -158,7 +171,7 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
 
       {/* Status badges */}
       {tile.kind === 'user' && (muted || deafened || tile.streaming || tile.priority) ? (
-        <View pointerEvents="none" style={{ position: 'absolute', end: 6, bottom: 6, flexDirection: 'row', gap: 4 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', end: compact ? 6 : 10, bottom: compact ? 6 : 10, flexDirection: 'row', gap: 4 }}>
           {tile.priority ? <Badge box={badgeBox} icon="bullhorn" color={theme.colors.warning} /> : null}
           {tile.streaming ? <Badge box={badgeBox} icon="display" color={chipText} /> : null}
           {muted ? <Badge box={badgeBox} icon="microphone-slash" color={tile.serverMute ? theme.colors.dnd : chipText} /> : null}
@@ -201,13 +214,12 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
 });
 
 function Badge({ box, icon, color }: { box: number; icon: string; color: string }) {
-  const theme = useTheme();
   return (
     <View
       style={{
         width: box,
         height: box,
-        borderRadius: theme.radii.sm,
+        borderRadius: box / 2,
         backgroundColor: CHIP_SCRIM,
         alignItems: 'center',
         justifyContent: 'center',

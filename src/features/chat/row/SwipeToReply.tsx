@@ -18,7 +18,7 @@
  *    player) wraps itself in <RowHorizontalOwner>, which holds off both the shell and this
  *    row's reply pan (the shell's HorizontalGestureOwner only knows the shell's).
  */
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -58,9 +58,14 @@ export function RowHorizontalOwner({ children }: { children: ReactNode }) {
 
 export function SwipeToReply({ enabled, onReply, children }: { enabled: boolean; onReply: () => void; children: ReactNode }) {
   const theme = useTheme();
-  const { pan: shellPan } = useShellGesture();
+  const { pan: shellPan, edge: shellEdge } = useShellGesture();
   const x = useSharedValue(0);
   const armed = useSharedValue(0);
+  // Keep onReply in a ref so FlashList row recycling does not rebuild the Pan gesture on every msg.id.
+  const onReplyRef = useRef(onReply);
+  onReplyRef.current = onReply;
+  const triggerReply = useCallback(() => onReplyRef.current(), []);
+  const reduceMotion = theme.reduceMotion;
 
   const gesture = useMemo(() => {
     const tick = () => haptics.selection();
@@ -80,15 +85,16 @@ export function SwipeToReply({ enabled, onReply, children }: { enabled: boolean;
         }
       })
       .onEnd(() => {
-        if (armed.value) runOnJS(onReply)();
+        if (armed.value) runOnJS(triggerReply)();
       })
       .onFinalize(() => {
         armed.value = 0;
-        x.value = withTiming(0, { duration: 180 });
+        x.value = reduceMotion ? 0 : withTiming(0, { duration: 180 });
       });
     if (shellPan) g.blocksExternalGesture(shellPan);
+    if (shellEdge) g.requireExternalGestureToFail(shellEdge);
     return g;
-  }, [enabled, onReply, shellPan, x, armed]);
+  }, [enabled, triggerReply, shellPan, shellEdge, x, armed, reduceMotion]);
 
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const iconStyle = useAnimatedStyle(() => ({

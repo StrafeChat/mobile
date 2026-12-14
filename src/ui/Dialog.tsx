@@ -13,7 +13,7 @@
  * `showDialog()` / `alertDialog()` presenters, one at a time, the web prompt first.
  */
 import { useEffect, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { confirmDialogState, settleConfirmDialog } from '@web/stores/confirmDialog';
 import { t } from '@web/i18n/t';
 import { useSolid } from '@/bridge/solid';
@@ -25,6 +25,7 @@ import { haptics } from './haptics';
 import { dismissKeyboard } from './keyboard';
 import { useReduceMotion } from './motion';
 import { dialogStore, settleDialog, type DialogTone } from './presenter';
+import { physicalSides, useWindowInsets } from './safeArea';
 import { DIALOG_MAX_WIDTH, largeRadius } from './tokens';
 
 export interface DialogButton {
@@ -55,8 +56,10 @@ export interface DialogProps {
 export function Dialog({ open, onClose, title, description, icon, tone = 'default', dismissible = true, actions, children, testID }: DialogProps) {
   const theme = useTheme();
   const reduce = useReduceMotion();
+  const insets = useWindowInsets();
+  const sides = physicalSides(insets);
   const { width } = useWindowDimensions();
-  const cardWidth = Math.min(width - 32, DIALOG_MAX_WIDTH);
+  const cardWidth = Math.min(width - Math.max(32, sides.left + sides.right + 32), DIALOG_MAX_WIDTH);
   const stacked = (actions?.length ?? 0) > 2;
   const requestClose = () => {
     if (dismissible) onClose();
@@ -77,8 +80,18 @@ export function Dialog({ open, onClose, title, description, icon, tone = 'defaul
       onRequestClose={requestClose}
       supportedOrientations={['portrait', 'landscape']}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingTop: Math.max(16, insets.top + 8),
+            paddingBottom: Math.max(16, insets.bottom + 8),
+            paddingLeft: Math.max(16, sides.left + 8),
+            paddingRight: Math.max(16, sides.right + 8),
+          }}
+        >
           <Pressable
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }}
             onPress={requestClose}
@@ -106,10 +119,12 @@ export function Dialog({ open, onClose, title, description, icon, tone = 'defaul
               elevation: 16,
             }}
           >
-            <DialogHeader title={title} description={description} icon={icon} tone={tone} centered />
-            {children}
+            <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
+              <DialogHeader title={title} description={description} icon={icon} tone={tone} centered />
+              {children}
+            </ScrollView>
             {actions?.length ? (
-              <View style={[{ gap: 8, marginTop: 8 }, stacked ? null : { flexDirection: 'row' }]}>
+              <View style={[{ gap: 8, marginTop: 12 }, stacked ? null : { flexDirection: 'row' }]}>
                 {(stacked ? [...actions].reverse() : actions).map((a, i) => (
                   <View key={`${i}-${a.label}`} style={stacked ? undefined : { flex: 1 }}>
                     <Button

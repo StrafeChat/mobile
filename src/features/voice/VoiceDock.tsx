@@ -14,6 +14,7 @@
  * when idle and takes a `style` for its position. useVoiceDockVisible() says whether it shows,
  * so the integrator can make room for it (the system inset goes under the bar, not the shell).
  */
+import { useEffect, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { t } from '@web/i18n/t';
 import { leaveVoiceRoom, setScreenShareEnabled, toggleDeafen, toggleMute, voice } from '@web/stores/voice';
@@ -47,6 +48,35 @@ export function VoiceDock({ style }: VoiceDockProps) {
   return <DockBar roomId={s.roomId} spaceId={s.spaceId} style={style} />;
 }
 
+function formatCallDuration(elapsedSec: number): string {
+  const hrs = Math.floor(elapsedSec / 3600);
+  const mins = Math.floor((elapsedSec % 3600) / 60);
+  const secs = elapsedSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+function useCallDuration(active: boolean, roomId: string): string | null {
+  const [startedAt, setStartedAt] = useState<number | null>(() => (active ? Date.now() : null));
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setStartedAt(null);
+      setElapsed(0);
+      return;
+    }
+    const base = Date.now();
+    setStartedAt(base);
+    setElapsed(0);
+    const id = setInterval(() => {
+      setElapsed(Math.max(0, Math.floor((Date.now() - base) / 1000)));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [active, roomId]);
+  if (!active || startedAt === null) return null;
+  return formatCallDuration(elapsed);
+}
+
 function DockBar({ roomId, spaceId, style }: { roomId: string; spaceId: string | null; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const s = useCallSession();
@@ -58,6 +88,7 @@ function DockBar({ roomId, spaceId, style }: { roomId: string; spaceId: string |
   const { shown, overflow } = avatarOverflow(others, DOCK_MAX_AVATARS);
 
   const connected = s.status === 'connected';
+  const duration = useCallDuration(connected, roomId);
   const statusColor = connected ? theme.colors.success : theme.colors.warning;
   const status = t(statusKey(s.status));
   const roomName = info?.name ?? '';
@@ -104,7 +135,7 @@ function DockBar({ roomId, spaceId, style }: { roomId: string; spaceId: string |
           marginVertical: 4,
           borderRadius: theme.radii.xl,
           borderWidth: 1,
-          borderColor: theme.colors.border,
+          borderColor: withAlpha(statusColor, 0.35),
           backgroundColor: theme.colors.card,
           shadowColor: '#000',
           shadowOpacity: 0.25,
@@ -138,6 +169,11 @@ function DockBar({ roomId, spaceId, style }: { roomId: string; spaceId: string |
             <Text variant="label" weight="semibold" color={statusColor} numberOfLines={1} style={{ flexShrink: 1 }}>
               {status}
             </Text>
+            {duration ? (
+              <Text variant="caption" color={withAlpha(theme.colors.mutedForeground, 0.85)} style={{ fontVariant: ['tabular-nums'] }}>
+                · {duration}
+              </Text>
+            ) : null}
           </View>
           <Text variant="caption" numberOfLines={1}>
             {roomName}

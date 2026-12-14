@@ -10,6 +10,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { removeRelationship } from '@web/api/relationships';
 import { friendDisplayName, loadRelationships, relationships, removeRelationshipLocally } from '@web/stores/relationships';
@@ -211,6 +212,7 @@ const EMPTY_ICON: Record<FriendsTab, string> = {
 
 export function FriendsView() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<FriendsTab>('all');
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -290,7 +292,7 @@ export function FriendsView() {
             keyExtractor={(r) => r.key}
             getItemType={(r) => r.kind}
             extraData={busy}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 24 }]}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}

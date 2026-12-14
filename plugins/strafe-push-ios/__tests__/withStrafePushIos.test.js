@@ -186,6 +186,10 @@ describe('withStrafePushIos Xcode target', () => {
     const shared = fs.readdirSync(plugin.SHARED_SOURCE_DIR).filter((f) => f.endsWith('.swift'));
     expect(shared).toEqual(expect.arrayContaining(['WebPushDecryption.swift', 'PushKeyStore.swift', 'PushRenderer.swift']));
     expect(fileNames(project, sources.phase).sort()).toEqual(['NotificationService.swift', ...shared].sort());
+
+    const resources = phaseOf(project, target, 'PBXResourcesBuildPhase');
+    expect(fileNames(project, resources.phase)).toEqual(['PrivacyInfo.xcprivacy']);
+    expect(plugin.buildPlist(plugin.extensionPrivacyManifest())).toContain('NSPrivacyAccessedAPICategoryUserDefaults');
   });
 
   it('references the sources where they live instead of copying them', () => {

@@ -193,7 +193,7 @@ export function ThreadsScreen() {
           getItemType={(r) => r.kind}
           extraData={`${showArchived}:${loadingArchived}:${canManageThreads}:${canCreate}`}
           contentContainerStyle={{ paddingVertical: 8, paddingBottom: insets.bottom + 16 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.colors.primary} colors={[theme.colors.primary]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.colors.primary} colors={[theme.colors.primary]} progressBackgroundColor={theme.colors.card} />}
           renderItem={({ item }) => {
             switch (item.kind) {
               case 'active':

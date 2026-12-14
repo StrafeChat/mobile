@@ -4,7 +4,7 @@
  * _few/_many/_other where the others use _one/_other.
  */
 export default {
-  versionLine: 'إصدار تجريبي عام · v{{version}}',
+  versionLine: 'Strafe · v{{version}}',
   editProfileHint: 'يفتح حسابي',
   noResults: 'لا توجد إعدادات تطابق «{{query}}».',
   logOutConfirm: 'ستحتاج إلى تسجيل الدخول مجددًا لاستخدام Strafe على هذا الجهاز.',

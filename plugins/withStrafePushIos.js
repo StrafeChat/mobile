@@ -171,6 +171,21 @@ function extensionEntitlements(ids) {
   };
 }
 
+/** Required-reason API manifest for the Notification Service Extension (shared UserDefaults). */
+function extensionPrivacyManifest() {
+  return {
+    NSPrivacyTracking: false,
+    NSPrivacyTrackingDomains: [],
+    NSPrivacyCollectedDataTypes: [],
+    NSPrivacyAccessedAPITypes: [
+      {
+        NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+        NSPrivacyAccessedAPITypeReasons: ['1C8F.1', 'CA92.1'],
+      },
+    ],
+  };
+}
+
 // ---- Xcode project ------------------------------------------------------------------------------
 
 /**
@@ -279,9 +294,11 @@ function addNotificationServiceTarget(project, options) {
     groupChildren.push({ value: groupId, comment: group.name });
   }
 
-  // The generated Info.plist and entitlements, and the group that holds everything.
+  // The generated Info.plist, entitlements and privacy manifest, and the group that holds everything.
   const infoPlistId = stableId('info-plist');
   const entitlementsId = stableId('entitlements');
+  const privacyRefId = stableId('privacy-manifest/ref');
+  const privacyBuildId = stableId('privacy-manifest/build');
   put(project, 'PBXFileReference', infoPlistId, { lastKnownFileType: 'text.plist.xml', path: 'Info.plist', sourceTree: q('<group>') }, 'Info.plist');
   put(
     project,
@@ -290,6 +307,14 @@ function addNotificationServiceTarget(project, options) {
     { lastKnownFileType: 'text.plist.entitlements', path: q(`${TARGET_NAME}.entitlements`), sourceTree: q('<group>') },
     `${TARGET_NAME}.entitlements`,
   );
+  put(
+    project,
+    'PBXFileReference',
+    privacyRefId,
+    { lastKnownFileType: 'text.xml', path: 'PrivacyInfo.xcprivacy', sourceTree: q('<group>') },
+    'PrivacyInfo.xcprivacy',
+  );
+  put(project, 'PBXBuildFile', privacyBuildId, { fileRef: privacyRefId, fileRef_comment: 'PrivacyInfo.xcprivacy' }, 'PrivacyInfo.xcprivacy in Resources');
   const mainGroupId = stableId('group');
   put(
     project,
@@ -300,6 +325,7 @@ function addNotificationServiceTarget(project, options) {
         ...groupChildren,
         { value: infoPlistId, comment: 'Info.plist' },
         { value: entitlementsId, comment: `${TARGET_NAME}.entitlements` },
+        { value: privacyRefId, comment: 'PrivacyInfo.xcprivacy' },
       ],
       path: q(TARGET_NAME),
       sourceTree: q('<group>'),
@@ -328,7 +354,7 @@ function addNotificationServiceTarget(project, options) {
   const resourcesId = stableId('phase/resources');
   put(project, 'PBXSourcesBuildPhase', sourcesId, { ...phase, files: buildFiles }, 'Sources');
   put(project, 'PBXFrameworksBuildPhase', frameworksId, { ...phase, files: [] }, 'Frameworks');
-  put(project, 'PBXResourcesBuildPhase', resourcesId, { ...phase, files: [] }, 'Resources');
+  put(project, 'PBXResourcesBuildPhase', resourcesId, { ...phase, files: [{ value: privacyBuildId, comment: 'PrivacyInfo.xcprivacy in Resources' }] }, 'Resources');
 
   // Build settings, one configuration per configuration the app has (Debug, Release).
   const appConfigList = project.hash.project.objects.XCConfigurationList[app.target.buildConfigurationList];
@@ -495,6 +521,7 @@ const withStrafePushIos = (config, props = {}) => {
       await fs.promises.mkdir(dir, { recursive: true });
       await fs.promises.writeFile(path.join(dir, 'Info.plist'), buildPlist(extensionInfoPlist(cfg, ids)));
       await fs.promises.writeFile(path.join(dir, `${TARGET_NAME}.entitlements`), buildPlist(extensionEntitlements(ids)));
+      await fs.promises.writeFile(path.join(dir, 'PrivacyInfo.xcprivacy'), buildPlist(extensionPrivacyManifest()));
       return cfg;
     },
   ]);
@@ -513,5 +540,6 @@ module.exports.addEasAppExtension = addEasAppExtension;
 module.exports.addNotificationServiceTarget = addNotificationServiceTarget;
 module.exports.extensionInfoPlist = extensionInfoPlist;
 module.exports.extensionEntitlements = extensionEntitlements;
+module.exports.extensionPrivacyManifest = extensionPrivacyManifest;
 module.exports.buildPlist = buildPlist;
 module.exports.configuredDeploymentTarget = configuredDeploymentTarget;

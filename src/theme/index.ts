@@ -11,8 +11,8 @@ import { appearance, activeTheme, type CornerStyle, type FontScale, type UiDensi
 import { accessibility } from '@web/stores/accessibility';
 import { saturateHex } from './saturate';
 import type { ThemeColors } from '@web/theme/themes';
-import { useMemo } from 'react';
-import { useSolid } from '@/bridge/solid';
+import { useSyncExternalStore } from 'react';
+import { createComputed, createRoot, untrack } from 'solid-js';
 
 export interface Radii {
   sm: number;
@@ -104,6 +104,15 @@ const RADII: Record<CornerStyle, Radii> = {
 const FONT_SCALE: Record<FontScale, number> = { sm: 0.9375, md: 1, lg: 1.0625 };
 const ROW_PADDING: Record<UiDensity, number> = { compact: 4, default: 8, spacious: 12 };
 
+function hexAlpha(hex: string, alpha: number): string {
+  const s = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(s)) return hex;
+  const r = parseInt(s.slice(0, 2), 16);
+  const g = parseInt(s.slice(2, 4), 16);
+  const b = parseInt(s.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export function buildTheme(input: {
   colors: ThemeColors;
   /** Accessibility -> Saturation, 0..100 (100 = untouched); the web filters the whole page. */
@@ -130,7 +139,7 @@ export function buildTheme(input: {
       dnd: tone('#ed4245'),
       offline: tone(dark ? '#80848e' : '#9aa0a6'),
       mention: base.primary,
-      mentionBackground: dark ? 'rgba(250, 168, 26, 0.10)' : 'rgba(250, 168, 26, 0.16)',
+      mentionBackground: hexAlpha(tone('#faa81a'), dark ? 0.1 : 0.16),
       link: tone(dark ? '#5aa9f7' : '#1a6fc4'),
       warning: tone('#f0b232'),
       success: tone('#3ba55d'),
@@ -146,30 +155,16 @@ export function buildTheme(input: {
   };
 }
 
-/** The current theme; re-renders when any appearance setting changes. */
-export function useTheme(): Theme {
-  const s = useSolid(() => {
-    const theme = activeTheme();
-    return {
-      colors: theme.colors,
-      appearance: theme.appearance,
-      fontScale: appearance.fontScale,
-      corners: appearance.corners,
-      uiDensity: appearance.uiDensity,
-      messageGroupSpacing: appearance.messageGroupSpacing,
-      reduceMotion: appearance.reduceMotion,
-      saturation: accessibility.saturation,
-    };
-  });
-  // `s` is a snapshot: same object until a setting changes, so this rebuilds only then.
-  return useMemo(() => buildTheme(s), [s]);
-}
+type ThemeInput = Parameters<typeof buildTheme>[0];
 
-/** For non-React code (navigation theme, status bar). */
-export function currentTheme(): Theme {
+function readThemeInput(): ThemeInput {
   const theme = activeTheme();
-  return buildTheme({
-    colors: theme.colors,
+  const colors = {} as ThemeColors;
+  for (const k of Object.keys(theme.colors) as (keyof ThemeColors)[]) {
+    colors[k] = theme.colors[k];
+  }
+  return {
+    colors,
     appearance: theme.appearance,
     fontScale: appearance.fontScale,
     corners: appearance.corners,
@@ -177,5 +172,87 @@ export function currentTheme(): Theme {
     messageGroupSpacing: appearance.messageGroupSpacing,
     reduceMotion: appearance.reduceMotion,
     saturation: accessibility.saturation,
+  };
+}
+
+function sameThemeInput(a: ThemeInput | null, b: ThemeInput): boolean {
+  if (!a) return false;
+  if (
+    a.appearance !== b.appearance ||
+    a.fontScale !== b.fontScale ||
+    a.corners !== b.corners ||
+    a.uiDensity !== b.uiDensity ||
+    a.messageGroupSpacing !== b.messageGroupSpacing ||
+    a.reduceMotion !== b.reduceMotion ||
+    a.saturation !== b.saturation
+  ) {
+    return false;
+  }
+  const ka = Object.keys(a.colors) as (keyof ThemeColors)[];
+  const kb = Object.keys(b.colors) as (keyof ThemeColors)[];
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (a.colors[k] !== b.colors[k]) return false;
+  }
+  return true;
+}
+
+// One shared Solid root for the entire component tree instead of creating a Solid
+// computation + deep snapshot + buildTheme() in every mounted primitive.
+const themeListeners = new Set<() => void>();
+let cachedInput: ThemeInput | null = null;
+let cachedTheme: Theme | null = null;
+let disposeThemeRoot: (() => void) | null = null;
+
+function syncTheme(input: ThemeInput): boolean {
+  if (cachedTheme && sameThemeInput(cachedInput, input)) return false;
+  cachedInput = input;
+  cachedTheme = buildTheme(input);
+  return true;
+}
+
+function getThemeSnapshot(): Theme {
+  if (!disposeThemeRoot) {
+    syncTheme(untrack(readThemeInput));
+  }
+  return cachedTheme!;
+}
+
+function subscribeTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  if (!disposeThemeRoot) {
+    disposeThemeRoot = createRoot((dispose) => {
+      let first = true;
+      createComputed(() => {
+        const changed = syncTheme(readThemeInput());
+        if (first) {
+          first = false;
+          if (changed) themeListeners.forEach((fn) => fn());
+          return;
+        }
+        if (changed) themeListeners.forEach((fn) => fn());
+      });
+      return dispose;
+    });
+  }
+  return () => {
+    themeListeners.delete(listener);
+    if (themeListeners.size === 0 && disposeThemeRoot) {
+      disposeThemeRoot();
+      disposeThemeRoot = null;
+    }
+  };
+}
+
+/** The current theme; re-renders when any appearance setting changes. */
+export function useTheme(): Theme {
+  return useSyncExternalStore(subscribeTheme, getThemeSnapshot);
+}
+
+/** For non-React code (navigation theme, status bar). */
+export function currentTheme(): Theme {
+  return untrack(() => {
+    syncTheme(readThemeInput());
+    return cachedTheme!;
   });
 }
