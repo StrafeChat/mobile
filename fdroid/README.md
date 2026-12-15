@@ -26,7 +26,7 @@ its own key.
     the same version. It does what the project's `scripts/build.sh` does, but runs `cargo`,
     `wasm-bindgen` (built from crates.io at the version in its `Cargo.lock`) and `wasm-opt`
     (Debian's binaryen) directly, because wasm-pack would download prebuilt copies of those
-    two. Rust is pinned, and `rustup-init` is checked against its published SHA-256. The
+    two. Rust comes from Debian's `rustup` package, pinned to a toolchain version. The
     engine's dependencies need Rust 1.96 or newer.
   - [esbuild](https://github.com/evanw/esbuild), for the install scripts skipped above
     (`postinstall`: the crypto host page and the captcha widget), passed in as

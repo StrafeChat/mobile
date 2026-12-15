@@ -22,8 +22,14 @@ Builds:
     submodules: true
     sudo:
       - apt-get update
-      # build-essential: cargo and CMake need a C/C++ compiler, which the build image lacks.
-      - apt-get install -y build-essential nodejs npm cmake ninja-build golang-go binaryen
+      # build-essential, clang and llvm: cargo builds the crypto engine's C parts for wasm32;
+      # libicu-dev: the Hermes compiler; Debian's rustup instead of downloading rustup-init.
+      - apt-get install -y build-essential clang llvm cmake ninja-build golang-go libicu-dev
+        binaryen rustup
+      # A newer Node.js (24) than trixie's 20, as fdroiddata's reviewers suggested.
+      - echo "deb http://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky npm
     output: android/app/build/outputs/apk/release/app-release-unsigned.apk
     srclibs:
       - hermes@hermes-v250829098.0.17
@@ -63,11 +69,8 @@ Builds:
     build:
       # Rust, pinned, for the end-to-end encryption engine.
       - export RUSTUP_HOME=$PWD/../.rustup CARGO_HOME=$PWD/../.cargo
-      - RUSTUP_INIT=https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init
-      - curl -Lo ../rustup-init $RUSTUP_INIT
-      - echo "20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c  ../rustup-init" | sha256sum -c -
-      - chmod +x ../rustup-init
-      - ../rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.96.0 --target wasm32-unknown-unknown
+      - rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+      - rustup default 1.96.0
       - export PATH=$CARGO_HOME/bin:$PATH
       - cargo install wasm-bindgen-cli --version 0.2.128 --locked
       # The engine, as its scripts/build.sh does with wasm-pack (which would fetch prebuilt tools).
