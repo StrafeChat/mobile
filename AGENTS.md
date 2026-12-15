@@ -145,7 +145,8 @@ it: `expo-notifications` and `expo-application` compile against `foss-stubs/` (c
 never packaged), and `package.json` builds every Expo module from source
 (`expo.autolinking.android.buildFromSource`) instead of using the AARs Expo ships. The F-Droid
 recipe draft and what is still open for it are in `fdroid/`; the store listing is
-`fastlane/metadata/android/` (add `changelogs/<versionCode>.txt` with each release). Each device token is registered with the build's
+`fastlane/metadata/android/` (add `changelogs/<versionCode>.txt` with each release; its
+screenshots and feature graphic are composed from real captures by `fastlane/screenshots/`). Each device token is registered with the build's
 gateway (`EXPO_PUBLIC_PUSH_GATEWAY`), and the resulting endpoint plus the device's public key
 are sent to the instance. Decryption and rendering are native (the JS app may not be running).
 Android handles it in the module itself; iOS uses the Notification Service Extension under

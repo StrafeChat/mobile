@@ -18,6 +18,8 @@ module.exports = defineConfig([
       '.expo/**',
       'modules/*/android/build/**',
       'modules/*/ios/.build/**',
+      // Store-screenshot tooling: run by hand with its own playwright-core (see its README).
+      'fastlane/screenshots/**',
     ],
   },
   {

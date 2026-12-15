@@ -1,0 +1,34 @@
+[
+ {
+  "file": "chat.png",
+  "headline": "Your communities, in one place",
+  "sub": "Spaces with rooms, threads, reactions and voice. No ads, no trackers."
+ },
+ {
+  "file": "pm.png",
+  "chip": "End-to-end encrypted",
+  "headline": "Private means private",
+  "sub": "Messages and calls are end-to-end encrypted. Not even your server can read them."
+ },
+ {
+  "file": "rooms.png",
+  "headline": "Organised your way",
+  "sub": "Sections, text and voice rooms, forums, and unread badges at a glance."
+ },
+ {
+  "file": "members.png",
+  "headline": "Roles for every crew",
+  "sub": "Colour-coded roles, statuses and moderation tools built in."
+ },
+ {
+  "file": "themes.png",
+  "headline": "Make it yours",
+  "sub": "Pick a theme or build your own. Text size, corners, motion: your call."
+ },
+ {
+  "file": "welcome.png",
+  "chip": "Open source",
+  "headline": "Your server, or ours",
+  "sub": "Join app.strafe.chat or run your own instance. They all talk to each other."
+ }
+]
