@@ -18,7 +18,7 @@ Repo: https://github.com/StrafeChat/mobile.git
 Builds:
   - versionName: 0.5.4
     versionCode: 16
-    commit: v0.5.4
+    commit: e5505ebf23cc10fac7fb049265d445353258f693
     submodules: true
     sudo:
       - apt-get update
