@@ -90,7 +90,7 @@ export function ColorField({ value, onChange, label, name, swatches, disabled, e
             borderColor: withAlpha(theme.colors.foreground, 0.2),
           }}
         />
-        <View style={[{ flex: 1, height: 40, justifyContent: 'center' }, fieldBoxStyle(theme, { error: invalid, disabled })]}>
+        <View collapsable={false} style={[{ flex: 1, height: 40, justifyContent: 'center' }, fieldBoxStyle(theme, { error: invalid, disabled })]}>
           <TextInput
             value={draft ?? value}
             editable={!disabled}

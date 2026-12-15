@@ -51,7 +51,15 @@ function fieldTextStyle(theme: Theme): TextStyle {
   return withoutLineHeight(textStyle(theme, 'body'));
 }
 
-/** The field box: border by state, translucent background fill, theme radius. */
+/**
+ * The field box: border by state, translucent background fill, theme radius.
+ *
+ * A View drawing this box needs `collapsable={false}`. Its disabled opacity would otherwise
+ * make it a separate native view only while disabled. React Native then moves the field into
+ * it and back out. When a screen closes in the same update that re-enables its fields, that
+ * move fails on Android with "addViewAt ... child already has a parent". This is how signing in
+ * crashed the app.
+ */
 export function fieldBoxStyle(theme: Theme, state: { focused?: boolean; error?: boolean; disabled?: boolean }): ViewStyle {
   const c = theme.colors;
   return {
@@ -154,7 +162,7 @@ export function Input({
   return (
     <View style={[{ gap: 6, alignSelf: 'stretch' }, containerStyle]}>
       {label ? <FieldLabel label={label} required={required} /> : null}
-      <View style={[{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }, fieldBoxStyle(theme, { focused: focus.focused, error: !!error, disabled })]}>
+      <View collapsable={false} style={[{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }, fieldBoxStyle(theme, { focused: focus.focused, error: !!error, disabled })]}>
         {leftIcon ? <Icon name={leftIcon} size={14} tone="muted" style={{ marginStart: 12 }} /> : null}
         <Field
           ref={ref}
@@ -240,7 +248,7 @@ export function TextArea({
   return (
     <View style={[{ gap: 6, alignSelf: 'stretch' }, containerStyle]}>
       {label ? <FieldLabel label={label} required={required} /> : null}
-      <View style={fieldBoxStyle(theme, { focused: focus.focused, error: !!error, disabled })}>
+      <View collapsable={false} style={fieldBoxStyle(theme, { focused: focus.focused, error: !!error, disabled })}>
         <Field
           ref={ref}
           multiline
@@ -323,7 +331,7 @@ export function SearchInput({ value, onValueChange, size = 'md', onSubmit, conta
       accessible={false}
       style={[{ paddingVertical: (44 - height) / 2, alignSelf: 'stretch' }, containerStyle]}
     >
-      <View style={[{ flexDirection: 'row', alignItems: 'center', height }, fieldBoxStyle(theme, { focused: focus.focused })]}>
+      <View collapsable={false} style={[{ flexDirection: 'row', alignItems: 'center', height }, fieldBoxStyle(theme, { focused: focus.focused })]}>
         <Icon name="magnifying-glass" size={size === 'sm' ? 12 : 14} tone="muted" style={{ marginStart: 12 }} />
         <Field
           ref={setRef}

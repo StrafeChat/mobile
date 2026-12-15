@@ -97,7 +97,7 @@ function EmojiRow({ spaceId, emoji, onError }: { spaceId: string; emoji: CustomE
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, minHeight: 52 }}>
       <Image source={{ uri: emoji.url }} style={{ width: 32, height: 32 }} contentFit="contain" accessibilityLabel={`:${emoji.name}:`} />
-      <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 40, direction: 'ltr' }, fieldBoxStyle(theme, { focused, disabled: busy })]}>
+      <View collapsable={false} style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 40, direction: 'ltr' }, fieldBoxStyle(theme, { focused, disabled: busy })]}>
         <Text tone="muted">:</Text>
         <TextInput
           value={name}
@@ -155,7 +155,7 @@ function DraftItem({ row, problem, busy, onName, onRemove }: { row: DraftRow; pr
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 }} testID="emoji-review-row">
       <Image source={{ uri: row.file.uri }} style={{ width: 40, height: 40 }} contentFit="contain" accessibilityIgnoresInvertColors />
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 40, direction: 'ltr' }, fieldBoxStyle(theme, { focused, disabled: busy, error: bad })]}>
+        <View collapsable={false} style={[{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, height: 40, direction: 'ltr' }, fieldBoxStyle(theme, { focused, disabled: busy, error: bad })]}>
           <Text tone="muted">:</Text>
           <TextInput
             value={row.name}
