@@ -6,7 +6,7 @@ This guide covers submitting Strafe to **F-Droid (FOSS build)**, **Google Play**
 
 Before cutting a store release tag (`vX.Y.Z`):
 
-1. Bump `expo.version`, `expo.android.versionCode`, and `expo.ios.buildNumber` in `app.json`, plus `version` in `package.json`.
+1. Bump the full version in `package.json` and `package-lock.json`. In `app.json`, use its numeric base in `expo.version` (native stores require it), its full value in `expo.extra.releaseVersion`, and increment `expo.android.versionCode` and `expo.ios.buildNumber`. Run `npm run check:release`.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (max 500 characters).
 3. Update `fdroid/chat.strafe.mobile.yml` (`versionName`, `versionCode`, `commit`, `CurrentVersion`, `CurrentVersionCode`) and verify `srclibs` versions match `package-lock.json` (`hermes-compiler`, `esbuild`, `@matrix-org/matrix-sdk-crypto-wasm`).
 4. Run all verification checks:

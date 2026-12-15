@@ -1,0 +1,1 @@
+Release candidate: update dependencies, harden release validation, and patch URL parsing with Hermes-compatible regular expressions.

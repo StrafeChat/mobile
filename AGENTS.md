@@ -174,3 +174,12 @@ under that entry's `port` first (`git -C web diff <recorded web commit> HEAD -- 
 then update its hash and the recorded commit.** Never update the hash on its own. A new
 override that copies a web module, or wraps one through `@web-original/` and changes what it
 does, is pinned in the same change; the check rejects an unpinned override of a covered path.
+
+## Candidate release identity
+
+The full candidate version lives in package.json and package-lock.json. app.json uses its
+numeric base version for native stores, with the full value in expo.extra.releaseVersion;
+Android versionCode and iOS buildNumber advance for every distributed build. Run
+`npm run check:release` and `npm run check:typecheck-wrapper`. Patched Expo Router URL
+parsing uses query-string 10; Babel's Unicode-set transform lowers /v literals for Hermes.
+The Android production export in CI must pass before shipping a dependency change.

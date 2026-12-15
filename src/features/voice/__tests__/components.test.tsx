@@ -5,7 +5,7 @@
  */
 import '@/ui/__tests__/setup';
 import './voiceMocks';
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { reconcile } from 'solid-js/store';
 import { router } from 'expo-router';

@@ -27,11 +27,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:crypto-host
+      - run: npm run check:release
+      - run: npm run check:typecheck-wrapper
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
       - run: npm run check:i18n
       - run: npm run check:overrides
+      - run: npm run check:drift
+      - run: npx expo export --platform android --output-dir /tmp/strafe-mobile-export
+      - run: npm audit --audit-level=high
+      - run: npm ci --prefix web
+      - run: npm --prefix web run typecheck
 
   android:
     needs: checks

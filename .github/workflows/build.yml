@@ -33,7 +33,28 @@ env:
   STRAFE_FCM_SENDER_ID: ${{ vars.STRAFE_FCM_SENDER_ID }}
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:release
+      - run: npm run check:typecheck-wrapper
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci
+      - run: npm run check:i18n
+      - run: npm run check:overrides
+      - run: npm run check:drift
+      - run: npm audit --audit-level=high
   android:
+    needs: validate
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -60,6 +81,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      - run: npm run check:release
       - run: npm run build:crypto-host
       - name: Upload key
         env:
@@ -122,6 +144,7 @@ jobs:
           retention-days: 30
 
   ios:
+    needs: validate
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -132,6 +155,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run check:release
       - run: npm run build:crypto-host
       - run: npx expo prebuild --platform ios
       - name: Build Release for the simulator

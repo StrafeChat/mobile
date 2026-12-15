@@ -23,6 +23,17 @@
  *   instance is a tap on the field away). STRAFE_DEFAULT_INSTANCE overrides it for a build of
  *   your own; set it to an empty string for no default.
  */
+const { execFileSync } = require('node:child_process');
+
+function sourceRevision() {
+ try {
+  const options = { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], options).trim();
+  const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], options).trim();
+  return sha + (dirty ? '+dirty' : '');
+ } catch { return process.env.GITHUB_SHA || 'unknown'; }
+}
+
 const DEFAULT_PUSH_GATEWAY = 'https://app.strafe.chat/push';
 const DEFAULT_INSTANCE = 'app.strafe.chat';
 const DISTRIBUTIONS = ['play', 'foss'];
@@ -51,6 +62,7 @@ module.exports = ({ config }) => {
     ...config,
     extra: {
       ...config.extra,
+      sourceRevision: sourceRevision(),
       distribution: dist,
       pushGateway: (process.env.EXPO_PUBLIC_PUSH_GATEWAY || DEFAULT_PUSH_GATEWAY).replace(/\/+$/, ''),
       defaultInstance: (process.env.STRAFE_DEFAULT_INSTANCE ?? DEFAULT_INSTANCE).trim(),

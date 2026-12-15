@@ -1,7 +1,7 @@
 {
   "name": "strafe-mobile",
   "main": "index.ts",
-  "version": "0.5.4",
+  "version": "0.5.5-beta.1",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo/ui": "~57.0.22",
@@ -73,6 +73,7 @@
     "solid-js": "^1.9.17"
   },
   "devDependencies": {
+    "@babel/plugin-transform-unicode-sets-regex": "^7.29.17",
     "@cap.js/widget": "0.1.58",
     "@friendlycaptcha/sdk": "1.1.1",
     "@matrix-org/matrix-sdk-crypto-wasm": "18.9.0",
@@ -103,7 +104,9 @@
     "check:voice-drift": "node src/platform/overrides/check-drift.cjs voice",
     "check:e2ee-drift": "node src/platform/overrides/check-drift.cjs e2ee",
     "postinstall": "node crypto-host/build.mjs && node src/features/auth/captcha/vendor/build.mjs",
-    "build:captcha": "node src/features/auth/captcha/vendor/build.mjs"
+    "build:captcha": "node src/features/auth/captcha/vendor/build.mjs",
+    "check:typecheck-wrapper": "node --test scripts/typecheck.test.mjs",
+    "check:release": "node scripts/check-release.mjs"
   },
   "private": true,
   "license": "AGPL-3.0-only",
@@ -122,6 +125,11 @@
           ".*"
         ]
       }
+    }
+  },
+  "overrides": {
+    "expo-router": {
+      "query-string": "^10.0.1"
     }
   }
 }
