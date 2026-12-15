@@ -10,6 +10,7 @@ import { createContext, memo, useContext, useMemo, useState, type ReactNode } fr
 import { PixelRatio, Text as RNText, type TextStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { t } from '@web/i18n/t';
+import type { MessageSegment } from '@web/lib/utils/markdown';
 import { appearance } from '@web/stores/appearance';
 import { accessibility } from '@web/stores/accessibility';
 import { getEmojiProvider } from '@web/lib/emoji/providers';
@@ -57,6 +58,30 @@ const JUMBO_PX = 48;
 export function emojiPixels(theme: Theme, jumbo: boolean): number {
   const os = Math.min(PixelRatio.getFontScale(), 2);
   return Math.round((jumbo ? JUMBO_PX : BODY_FONT * EMOJI_EM) * theme.fontScale * os);
+}
+
+/**
+ * The line height a paragraph needs once it holds an inline emoji, on Android.
+ *
+ * Android sizes a line with an inline image from the image's full height above the baseline
+ * plus the text's descent. React Native then squeezes that back to the paragraph's
+ * `lineHeight`, taking the difference from both ends. A one-line message lost the bottom of
+ * its descenders that way (and the top of the emoji). Room for both keeps the line whole.
+ * Measured in the Text's own units: React Native scales `lineHeight` by the system text size,
+ * while `emojiPixels` already includes it.
+ */
+export function emojiLineHeight(theme: Theme, base: { fontSize?: number; lineHeight?: number }): number {
+  const os = Math.min(PixelRatio.getFontScale(), 2);
+  const fontSize = base.fontSize ?? theme.font(BODY_FONT);
+  const needed = Math.ceil(emojiPixels(theme, false) / os + fontSize * 0.3) + 1;
+  return Math.max(base.lineHeight ?? 0, needed);
+}
+
+/** Whether these segments draw an inline emoji (Unicode or custom), at any depth. */
+export function hasInlineEmoji(nodes: readonly MessageSegment[]): boolean {
+  return nodes.some(
+    (n) => n.type === 'emoji' || n.type === 'customEmoji' || ('children' in n && Array.isArray(n.children) && hasInlineEmoji(n.children)),
+  );
 }
 
 /** A hair space: room around a pill's label without padding (nested Text has none). */

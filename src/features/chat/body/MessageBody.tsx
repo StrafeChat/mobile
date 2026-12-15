@@ -20,7 +20,7 @@
  * <InlineStyledText>: styling, inline code and emoji only.
  */
 import { Fragment, memo, useMemo, type ReactNode } from 'react';
-import { StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import type { MessageSegment } from '@web/lib/utils/markdown';
 import { previewUrlsFor } from '@web/lib/linkPreviewUrls';
 import { roomLinkFromUrl } from '@web/lib/roomLinks';
@@ -48,7 +48,9 @@ import {
   RoleMentionPill,
   Spoiler,
   TimestampPill,
+  emojiLineHeight,
   emojiPixels,
+  hasInlineEmoji,
   type BodyContextValue,
 } from './inline';
 
@@ -216,7 +218,11 @@ function renderBlocks(
   blocks.forEach((b, i) => {
     const key = `${keyPrefix}.${i}`;
     if (b.kind === 'run') {
-      const lineHeight = opts.jumbo ? emojiPixels(theme, true) + 6 : opts.base.lineHeight;
+      const lineHeight = opts.jumbo
+        ? emojiPixels(theme, true) + 6
+        : Platform.OS === 'android' && hasInlineEmoji(b.nodes)
+          ? emojiLineHeight(theme, opts.base)
+          : opts.base.lineHeight;
       out.push(
         <RNText key={key} style={[opts.base, { lineHeight }]}>
           {leadingOnRun && i === 0 ? leading : null}
