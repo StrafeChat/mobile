@@ -29,7 +29,7 @@ function sourceRevision() {
  try {
   const options = { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], options).trim();
-  const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], options).trim();
+  const dirty = execFileSync('git', ['status', '--porcelain'], options).trim();
   return sha + (dirty ? '+dirty' : '');
  } catch { return process.env.GITHUB_SHA || 'unknown'; }
 }
