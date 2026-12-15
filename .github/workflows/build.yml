@@ -80,6 +80,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: android-actions/setup-android@v4
+      - name: Install required Android SDK and NDK
+        run: bash scripts/install-android-sdk.sh
       - run: npm ci
       - run: npm run check:release
       - run: npm run build:crypto-host
