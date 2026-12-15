@@ -31,7 +31,6 @@ beforeAll(async () => {
     resources: { en: { translation: { ...webEn, mobile: { auth: authEn } } } },
     interpolation: { escapeValue: false },
     initAsync: false,
-    showSupportNotice: false,
   } as Parameters<typeof i18next.init>[0]);
 });
 

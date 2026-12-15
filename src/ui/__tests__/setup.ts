@@ -122,5 +122,4 @@ void i18next.init({
   interpolation: { escapeValue: false },
   initAsync: false,
   returnNull: false,
-  showSupportNotice: false,
 } as Parameters<typeof i18next.init>[0]);

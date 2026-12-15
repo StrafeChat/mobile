@@ -145,7 +145,6 @@ if (!i18next.isInitialized) {
     resources: { en: { translation: {} } },
     initAsync: false,
     returnNull: false,
-    showSupportNotice: false,
   });
 }
 
