@@ -22,7 +22,8 @@ Builds:
     submodules: true
     sudo:
       - apt-get update
-      - apt-get install -y nodejs npm cmake ninja-build golang-go binaryen
+      # build-essential: cargo and CMake need a C/C++ compiler, which the build image lacks.
+      - apt-get install -y build-essential nodejs npm cmake ninja-build golang-go binaryen
     output: android/app/build/outputs/apk/release/app-release-unsigned.apk
     srclibs:
       - hermes@hermes-v250829098.0.17
@@ -62,7 +63,8 @@ Builds:
     build:
       # Rust, pinned, for the end-to-end encryption engine.
       - export RUSTUP_HOME=$PWD/../.rustup CARGO_HOME=$PWD/../.cargo
-      - curl -Lo ../rustup-init https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init
+      - RUSTUP_INIT=https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init
+      - curl -Lo ../rustup-init $RUSTUP_INIT
       - echo "20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c  ../rustup-init" | sha256sum -c -
       - chmod +x ../rustup-init
       - ../rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.96.0 --target wasm32-unknown-unknown
@@ -92,5 +94,7 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
+# The version lives in app.json (Expo), not in a Gradle file.
+UpdateCheckData: app.json|"versionCode":\s*(\d+)|app.json|"version":\s*"([\d.]+)"
 CurrentVersion: 0.5.4
 CurrentVersionCode: 16
