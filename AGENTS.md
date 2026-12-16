@@ -183,3 +183,17 @@ Android versionCode and iOS buildNumber advance for every distributed build. Run
 `npm run check:release` and `npm run check:typecheck-wrapper`. Patched Expo Router URL
 parsing uses query-string 10; Babel's Unicode-set transform lowers /v literals for Hermes.
 The Android production export in CI must pass before shipping a dependency change.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repository's GitHub Issues (`StrafeChat/mobile`), worked with the `gh` CLI; external PRs are not triaged. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, each label named after its role: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repository root, created when a term or decision is settled. See `docs/agents/domain.md`.
