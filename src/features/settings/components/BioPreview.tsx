@@ -155,7 +155,7 @@ export function BioView({ doc }: { doc: BioDocument }) {
   );
 }
 
-/** Parses on every render; bios are short (190 characters on the server). */
+/** Parses on every render; bios are short (1000 characters on the server). */
 export function BioPreview({ source }: { source: string }) {
   const doc = parseBio(source);
   if (doc.length === 0) return null;

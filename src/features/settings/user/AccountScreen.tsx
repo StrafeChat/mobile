@@ -34,7 +34,7 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { PROFILE_IMAGE_MAX_BYTES, asUploadFile, pickImage } from '../hooks/pickImage';
 
 /** Server limits (equinox users/schema.go). */
-export const PROFILE_LIMITS = { displayName: 32, pronouns: 40, aboutMe: 190, bio: 190 } as const;
+export const PROFILE_LIMITS = { displayName: 32, pronouns: 40, aboutMe: 190, bio: 1000 } as const;
 
 export interface ProfileDraft {
   displayName: string;
