@@ -270,7 +270,7 @@ export function SpaceRail({ bottomInset = 0 }: { bottomInset?: number }) {
   );
 
   return (
-    <View style={[styles.rail, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.rail, { backgroundColor: theme.chrome.frame }]}>
       <FlashList
         data={data}
         renderItem={renderItem}

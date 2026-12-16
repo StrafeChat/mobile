@@ -350,7 +350,7 @@ export function SwipeShell({ nav, content, members }: SwipeShellProps) {
   return (
     <ShellGestureContext.Provider value={ctx}>
       <GestureDetector gesture={gestures.root}>
-        <View testID="shell" onLayout={onLayout} style={[wide ? styles.row : styles.fill, { backgroundColor: theme.colors.background }]}>
+        <View testID="shell" onLayout={onLayout} style={[wide ? styles.row : styles.fill, { backgroundColor: theme.chrome.frame }]}>
           <Animated.View
             testID="shell-nav"
             style={[wide ? [styles.wideNav, { borderEndColor: theme.colors.border }] : styles.panel, navStyle]}

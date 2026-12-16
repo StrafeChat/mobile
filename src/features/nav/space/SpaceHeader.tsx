@@ -86,7 +86,7 @@ export function SpaceHeader({ spaceId }: { spaceId: string }) {
     <View
       style={[
         styles.header,
-        { height, borderBottomColor: theme.colors.border, backgroundColor: theme.colors.card },
+        { height, borderBottomColor: theme.colors.border, backgroundColor: theme.chrome.navigation },
       ]}
     >
       {space.banner ? <Banner uri={space.banner} height={height} /> : null}

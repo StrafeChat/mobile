@@ -135,9 +135,10 @@ export function HomeList({ bottomInset = 0 }: { bottomInset?: number }) {
   );
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.colors.card }]}>
+    <View style={[styles.fill, { backgroundColor: theme.chrome.navigation }]}>
       <Header
         title={t('nav.privateMessages')}
+        style={{ backgroundColor: theme.chrome.navigation }}
         safeTop={false}
         actions={[{ icon: 'fa-user-plus', label: t('friends.addFriend'), onPress: openAddFriendSheet }]}
       />

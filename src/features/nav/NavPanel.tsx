@@ -60,12 +60,12 @@ export function NavPanel() {
   useAppIconBadge(badge);
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.colors.card, paddingTop: insets.top }]}>
+    <View style={[styles.fill, { backgroundColor: theme.chrome.frame, paddingTop: insets.top }]}>
       <View style={styles.fill}>
         {tab === 'home' ? (
           <View style={styles.row}>
             <SpaceRail />
-            <View style={[styles.list, { borderStartColor: theme.colors.border }]}>
+            <View style={[styles.list, { backgroundColor: theme.chrome.navigation, borderTopStartRadius: theme.radii.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }]}>
               {selected ? <SpaceRoomList key={selected} spaceId={selected} /> : <HomeList />}
             </View>
           </View>
@@ -87,8 +87,6 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
     minWidth: 0,
-    borderStartWidth: StyleSheet.hairlineWidth,
-    borderTopStartRadius: 18,
     overflow: 'hidden',
   },
 });

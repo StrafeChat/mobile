@@ -93,7 +93,7 @@ export function SpaceRoomList({ spaceId, bottomInset = 0 }: { spaceId: string; b
   );
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.colors.card }]}>
+    <View style={[styles.fill, { backgroundColor: theme.chrome.navigation }]}>
       <SpaceHeader spaceId={spaceId} />
       <FlashList
         data={loaded ? tree : []}

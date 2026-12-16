@@ -70,6 +70,8 @@ const CODE_LIGHT: CodeColors = {
 
 export interface Theme {
   dark: boolean;
+  /** Shell surfaces derived from the selected palette, shared with the web shell. */
+  chrome: { frame: string; navigation: string };
   code: CodeColors;
   colors: ThemeColors & {
     /** Status colours the web hardcodes in its utility classes. */
@@ -113,6 +115,17 @@ function hexAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/** Same 82/18 surface mix as web theme/tokens.css, after saturation is applied. */
+function mixSurface(card: string, background: string): string {
+  const expand = (hex: string) => hex.length === 4 ? '#' + [...hex.slice(1)].map((c) => c + c).join('') : hex;
+  const a = expand(card);
+  const b = expand(background);
+  return '#' + [1, 3, 5].map((i) =>
+    Math.round(parseInt(a.slice(i, i + 2), 16) * 0.82 + parseInt(b.slice(i, i + 2), 16) * 0.18)
+      .toString(16).padStart(2, '0')
+  ).join('');
+}
+
 export function buildTheme(input: {
   colors: ThemeColors;
   /** Accessibility -> Saturation, 0..100 (100 = untouched); the web filters the whole page. */
@@ -131,10 +144,11 @@ export function buildTheme(input: {
   const base = Object.fromEntries(Object.entries(input.colors).map(([k, v]) => [k, tone(v)])) as ThemeColors;
   return {
     dark,
+    chrome: { frame: base.card, navigation: mixSurface(base.card, base.background) },
     code: dark ? CODE_DARK : CODE_LIGHT,
     colors: {
       ...base,
-      online: tone('#3ba55d'),
+      online: base.primary,
       idle: tone('#faa81a'),
       dnd: tone('#ed4245'),
       offline: tone(dark ? '#80848e' : '#9aa0a6'),
@@ -142,7 +156,7 @@ export function buildTheme(input: {
       mentionBackground: hexAlpha(tone('#faa81a'), dark ? 0.1 : 0.16),
       link: tone(dark ? '#5aa9f7' : '#1a6fc4'),
       warning: tone('#f0b232'),
-      success: tone('#3ba55d'),
+      success: base.primary,
       overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.35)',
     },
     radii: RADII[input.corners] ?? RADII.soft,
