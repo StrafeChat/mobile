@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "strafe",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#17211c",
+    "backgroundColor": "#191b20",
     "ios": {
       "bundleIdentifier": "chat.strafe.mobile",
       "buildNumber": "17",
@@ -95,7 +95,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17211c",
+          "backgroundColor": "#191b20",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

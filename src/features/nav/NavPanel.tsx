@@ -65,7 +65,7 @@ export function NavPanel() {
         {tab === 'home' ? (
           <View style={styles.row}>
             <SpaceRail />
-            <View style={[styles.list, { backgroundColor: theme.chrome.navigation, borderTopStartRadius: theme.radii.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }]}>
+            <View style={[styles.list, { backgroundColor: theme.chrome.navigation, borderTopStartRadius: theme.radii.xl, borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: theme.colors.border, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }]}>
               {selected ? <SpaceRoomList key={selected} spaceId={selected} /> : <HomeList />}
             </View>
           </View>
