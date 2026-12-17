@@ -1,6 +1,6 @@
 /**
  * The list's non-message rows: the conversation intro (once history is exhausted, or the room
- * is empty), the day / NEW / encryption dividers, and the history edges (skeleton groups past
+ * is empty), the day / NEW / encryption dividers, and compact history loading indicators past
  * either end of the loaded window while more exists that way).
  */
 import { memo, useEffect, useState } from 'react';
@@ -13,9 +13,8 @@ import { formatDateHeader } from '@web/lib/utils/datetime';
 import { getMessagePreviewSource, messagePreviewText } from '@web/components/messageList/utils';
 import { roomParticipantPool, useRoomInfo, useUserDisplay } from '@/data';
 import { useTheme } from '@/theme';
-import { Avatar, Icon, OfficialTag, Text, UserAvatar, withAlpha } from '@/ui';
+import { Avatar, Icon, OfficialTag, Spinner, Text, UserAvatar, withAlpha } from '@/ui';
 import { ROW_PAD_X } from '../layout';
-import { SkeletonGroups } from './Skeletons';
 import { useListContext } from './listContext';
 
 // ---- dividers -----------------------------------------------------------------------------------------
@@ -77,8 +76,7 @@ export const E2eeDivider = memo(function E2eeDivider({ encrypted }: { encrypted:
 });
 
 export const HistoryEdge = memo(function HistoryEdge({ side }: { side: 'older' | 'newer' }) {
-  const { compact } = useListContext();
-  return <SkeletonGroups groups={4} compact={compact} offset={side === 'older' ? 0 : 6} />;
+  return <View testID={`history-edge-${side}`} style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}><Spinner /><Text variant="caption">{t('common.loading')}</Text></View>;
 });
 
 // ---- the intro ---------------------------------------------------------------------------------------
@@ -127,7 +125,7 @@ function PmIntro({ userId, deleted }: { userId: string; deleted: boolean }) {
         <OfficialTag system={user?.system} size="sm" />
       </View>
       <Text variant="caption" align="center" style={styles.introNote}>
-        {deleted ? t('room.recipientDeleted') : user?.system ? t('intro.pmOfficial') : t('intro.pmEncrypted')}
+        {deleted ? t('room.recipientDeleted') : user?.system ? t('intro.pmOfficial') : user?.bot ? t('intro.pmBot') : t('intro.pmEncrypted')}
       </Text>
     </View>
   );

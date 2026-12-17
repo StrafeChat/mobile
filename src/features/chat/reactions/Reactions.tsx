@@ -71,6 +71,7 @@ function ReactionPill({ roomId, messageId, emoji, count, me, canJoin, onShowReac
       style={[
         styles.pill,
         {
+          borderRadius: theme.radii.reaction,
           borderColor: me ? withAlpha(theme.colors.primary, 0.6) : withAlpha(theme.colors.border, disabled ? 0.5 : 0.7),
           backgroundColor: me ? withAlpha(theme.colors.primary, 0.15) : withAlpha(theme.colors.card, disabled ? 0.2 : 0.4),
           opacity: disabled ? 0.6 : 1,
@@ -126,7 +127,7 @@ export const MessageReactionsRow = memo(function MessageReactionsRow({
           accessibilityRole="button"
           accessibilityLabel={t('messages.actions.addReaction')}
           hitSlop={{ top: 6, bottom: 6, left: 2, right: 6 }}
-          style={[styles.pill, styles.add, { borderColor: withAlpha(theme.colors.border, 0.7), backgroundColor: withAlpha(theme.colors.card, 0.4) }]}
+          style={[styles.pill, styles.add, { borderRadius: theme.radii.reaction, borderColor: withAlpha(theme.colors.border, 0.7), backgroundColor: withAlpha(theme.colors.card, 0.4) }]}
         >
           <Icon name="face-smile" tone="muted" size={14} />
           <Icon name="plus" tone="muted" size={9} style={styles.plus} />

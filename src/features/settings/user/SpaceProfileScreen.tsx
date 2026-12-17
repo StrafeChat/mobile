@@ -1,3 +1,4 @@
+import { ProfileBioEditor } from '../components/ProfileBioEditor';
 /**
  * Settings -> Space Profiles (the web's SpaceProfilesSettingsPage): who you are in one space.
  * A nickname, avatar, banner, pronouns, About Me and bio that replace your main profile there
@@ -512,7 +513,7 @@ export function SpaceProfileScreen({ initialSpaceId = null }: { initialSpaceId?:
             />
           </View>
           {bioTab === 'edit' ? (
-            <TextArea
+            <ProfileBioEditor
               value={draft.bio}
               onChangeText={(v) => change({ bio: v })}
               maxLength={inputMaxLength('bio')}

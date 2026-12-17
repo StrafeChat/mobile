@@ -11,11 +11,10 @@
  * Pure: give it a status. `UserPresenceDot` (UserPresence.tsx) reads the shared presence
  * store for a user id, like the web's PresenceDot.
  */
-import type { ReactNode } from 'react';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { t } from '@web/i18n/t';
 import { useTheme, type Theme } from '@/theme';
-import { withAlpha } from './color';
 
 export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline' | 'invisible' | 'streaming';
 
@@ -35,16 +34,16 @@ export function presenceLabel(status: string | null | undefined): string {
 export function presenceColor(theme: Theme, status: string | null | undefined): string {
   switch (normalizePresence(status)) {
     case 'online':
-      return theme.colors.primary;
+      return theme.colors.statusOnline;
     case 'idle':
-      return theme.colors.idle;
+      return theme.colors.statusIdle;
     case 'dnd':
-      return theme.colors.dnd;
+      return theme.colors.statusDnd;
     case 'streaming':
       return theme.colors.destructive;
     case 'offline':
     case 'invisible':
-      return withAlpha(theme.colors.mutedForeground, 0.5);
+      return theme.colors.mutedForeground;
   }
 }
 
@@ -56,41 +55,21 @@ export interface PresenceDotProps {
   ringColor?: string;
   /** Draw no ring (a dot inline with text). */
   bare?: boolean;
+  ringWidth?: number;
   /** Announce the status (a dot standing alone); otherwise decorative. */
   announce?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function PresenceDot({ status, size = 10, ringColor, bare, announce, style, testID }: PresenceDotProps) {
+export function PresenceDot({ status, size = 10, ringColor, bare, ringWidth, announce, style, testID }: PresenceDotProps) {
   const theme = useTheme();
   const s = normalizePresence(status);
   const fill = presenceColor(theme, s);
   const cut = ringColor ?? theme.colors.background;
-  const ring = bare ? 0 : Math.max(2, Math.round(size * 0.22));
+  const ring = bare ? 0 : ringWidth ?? Math.max(2, Math.round(size * 0.22));
   const outer = size + ring * 2;
 
-  let cutout: ReactNode = null;
-  if (s === 'idle') {
-    // Crescent: a surface-coloured disc over the top-left of the dot.
-    const d = size * 0.62;
-    cutout = (
-      <View
-        style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, top: -size * 0.06, left: -size * 0.06, backgroundColor: cut }}
-      />
-    );
-  } else if (s === 'dnd') {
-    const w = size * 0.6;
-    const h = Math.max(1.5, size * 0.2);
-    cutout = (
-      <View style={{ position: 'absolute', width: w, height: h, borderRadius: h / 2, top: (size - h) / 2, left: (size - w) / 2, backgroundColor: cut }} />
-    );
-  } else if (s === 'offline' || s === 'invisible') {
-    const d = size * 0.5;
-    cutout = (
-      <View style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, top: (size - d) / 2, left: (size - d) / 2, backgroundColor: cut }} />
-    );
-  }
 
   return (
     <View
@@ -110,7 +89,9 @@ export function PresenceDot({ status, size = 10, ringColor, bare, announce, styl
         style,
       ]}
     >
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: fill, overflow: 'hidden' }}>{cutout}</View>
+      <Svg width={size} height={size} viewBox="0 0 16 16" fill={fill}>
+        {s === 'online' || s === 'streaming' ? <Circle cx="8" cy="8" r="8" /> : s === 'idle' ? <Path d="M8.486 0.014A8 8 0 1 1 0.014 8.486A6 6 0 0 0 8.486 0.014Z" /> : s === 'dnd' ? <Path fillRule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM4 6a2 2 0 0 0 0 4h8a2 2 0 0 0 0-4H4Z" /> : <Path fillRule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm0 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8Z" />}
+      </Svg>
     </View>
   );
 }

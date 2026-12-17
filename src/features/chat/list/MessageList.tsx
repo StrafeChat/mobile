@@ -358,7 +358,9 @@ function RoomMessageList({ roomId, spaceId: spaceIdProp, screen }: MessageListPr
   /** Snap to the newest row now, then again as late layout (images, previews) settles. */
   const scrollToBottomSettled = useCallback(() => {
     cancelSettle();
-    const snap = () => safeScrollToEnd(listRef.current, { animated: false });
+    const snap = () => {
+      if (mounted.current && !dragging.current && stick.current) safeScrollToEnd(listRef.current, { animated: false });
+    };
     snap();
     const end = beginMove();
     settleEnd.current = end;
@@ -517,7 +519,12 @@ function RoomMessageList({ roomId, spaceId: spaceIdProp, screen }: MessageListPr
     if (signals.tick === prevTick.current) return;
     prevTick.current = signals.tick;
     if (!landedRef.current || !stick.current || dragging.current) return;
-    requestAnimationFrame(() => safeScrollToEnd(listRef.current, { animated: !reduceMotion }));
+    const frame = requestAnimationFrame(() => {
+      if (mounted.current && stick.current && !dragging.current && !pendingJump.current && !pagingRef.current.hasMoreNewer) {
+        safeScrollToEnd(listRef.current, { animated: !reduceMotion });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [signals.tick, reduceMotion]);
 
   const prevForce = useRef(signals.force);
@@ -549,7 +556,9 @@ function RoomMessageList({ roomId, spaceId: spaceIdProp, screen }: MessageListPr
     const grew = h !== metrics.current.viewport;
     metrics.current.viewport = h;
     // The keyboard (or a banner) resized the list: keep the newest message in view.
-    if (grew && followsLive()) requestAnimationFrame(() => safeScrollToEnd(listRef.current, { animated: false }));
+    if (grew && followsLive()) requestAnimationFrame(() => {
+      if (mounted.current && followsLive()) safeScrollToEnd(listRef.current, { animated: false });
+    });
   }, [followsLive]);
 
   // ---- scroll events ------------------------------------------------------------------------------------

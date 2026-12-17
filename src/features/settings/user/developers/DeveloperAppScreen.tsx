@@ -1,3 +1,4 @@
+import { ProfileBioEditor } from '../../components/ProfileBioEditor';
 /**
  * One OAuth2 application (DevelopersSettingsPage, detail view): the once-shown secret or
  * token, name / description / redirect URIs, its bot (add, reset token, public switch, add to
@@ -246,6 +247,7 @@ export function DeveloperAppScreen() {
     setBotSaving(true);
     setError('');
     try {
+      if (Array.from(bBio.trim()).length > 8000) throw new Error(t('errors.api.bioTooLong'));
       const updated = await updateBotProfile(app.id, { display_name: bName.trim(), about_me: bAbout.trim(), bio: bBio.trim() });
       setApp((a) => (a ? { ...a, bot: updated } : a));
       seedBot(updated);
@@ -427,14 +429,15 @@ export function DeveloperAppScreen() {
               maxLength={190}
               minRows={2}
             />
-            <TextArea
+            <ProfileBioEditor preview
               label={t('settings.developers.botBio')}
               hint={t('mobile.settings.bioHint')}
               placeholder={t('settings.profile.bioPlaceholder')}
               value={bBio}
               onChangeText={setBBio}
-              maxLength={190}
-              minRows={3}
+              maxLength={16000}
+              countLength={(value) => Array.from(value.trim()).length}
+              minRows={10}
             />
             <Button title={t('common.saveChanges')} loading={botSaving} disabled={!botDirty} onPress={() => void saveBot()} />
           </FormCard>

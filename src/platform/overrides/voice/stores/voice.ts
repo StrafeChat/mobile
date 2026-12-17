@@ -103,6 +103,7 @@ import { sampleVoiceStats, type VoiceStatsSample, type VoiceStatsSnapshot } from
 import { playRingtone, stopRingtone } from '@/platform/voice/ringtone';
 import { CallKeyProvider, callEncryptionSupported, createCallE2EEManager, type CallE2EEManager } from '@/platform/voice/e2ee';
 import { selectAudioRoute } from '@/platform/voice/audioSession';
+import { playVoiceSound } from '@/platform/voice/sounds';
 import { initMobileVoiceRuntime } from '@/platform/voice/runtime';
 import {
   MEDIA_KEY_RING_SIZE,
@@ -181,6 +182,13 @@ interface VoiceStoreState {
   userVolumes: Record<string, number>;
   /** Locally muted users (this device only). Persisted. */
   localMuted: Record<string, boolean>;
+  /** Per-user volume of their screen share's audio, 0..200 (%), apart from their voice. Persisted. */
+  streamVolumes: Record<string, number>;
+  /** Screen shares whose audio is muted here while their voice still plays. Persisted. */
+  streamMuted: Record<string, boolean>;
+  /** Screen shares this device stopped watching (not subscribed: neither video nor its audio
+   * is downloaded). For this call only; cleared when that person stops sharing. */
+  unwatched: Record<string, boolean>;
   /** Microphone input level while connected (dBFS), for meters. */
   micLevel: number;
   /** True while a VoiceStage is on screen (the dock hides its duplicate controls). */
@@ -195,6 +203,8 @@ interface VoiceStoreState {
 
 const VOLUMES_KEY = 'strafe_voice_volumes';
 const LOCAL_MUTED_KEY = 'strafe_voice_local_muted';
+const STREAM_VOLUMES_KEY = 'strafe_voice_stream_volumes';
+const STREAM_MUTED_KEY = 'strafe_voice_stream_muted';
 /** How long an incoming call rings before the prompt gives up. */
 export const RING_TIMEOUT_MS = 45_000;
 /** How long LiveKit may say someone left before we believe it: a resume or a reconnect under
@@ -265,6 +275,9 @@ export const [voice, setVoice] = createStore<VoiceStoreState>({
   focus: null,
   userVolumes: clampVolumes(loadJSON<Record<string, number>>(VOLUMES_KEY, {})),
   localMuted: loadJSON<Record<string, boolean>>(LOCAL_MUTED_KEY, {}),
+  streamVolumes: clampVolumes(loadJSON<Record<string, number>>(STREAM_VOLUMES_KEY, {})),
+  streamMuted: loadJSON<Record<string, boolean>>(STREAM_MUTED_KEY, {}),
+  unwatched: {},
   micLevel: -100,
   stageVisible: false,
 });
@@ -297,6 +310,12 @@ export function isConnectedTo(roomId: string): boolean {
 export function effectiveUserVolume(userId: string): number {
   if (voice.localMuted[userId]) return 0;
   return ((voice.userVolumes[userId] ?? 100) / 100) * (voiceSettings.outputVolume / 100);
+}
+
+/** What a user's screen-share audio plays at: its own volume and mute, never their voice's. */
+export function effectiveStreamVolume(userId: string): number {
+  if (voice.streamMuted[userId]) return 0;
+  return ((voice.streamVolumes[userId] ?? 100) / 100) * (voiceSettings.outputVolume / 100);
 }
 
 // ---- LiveKit session -----------------------------------------------------------------------
@@ -409,13 +428,14 @@ function isPermissionDenied(err: unknown): boolean {
  */
 function applyVolume(p: RemoteParticipant) {
   const uid = userIdOf(p);
-  let v = effectiveUserVolume(uid);
-  if (voice.session.selfDeaf || voice.session.serverDeaf) v = 0;
+  const deaf = voice.session.selfDeaf || voice.session.serverDeaf;
   const st = voice.byRoom[voice.session.roomId ?? '']?.find((s) => s.user_id === uid);
-  if (live.ducked && !st?.priority_speaker) v *= 0.35;
-  const vol = Math.min(2, Math.max(0, v));
-  p.setVolume(vol, Track.Source.Microphone);
-  p.setVolume(vol, Track.Source.ScreenShareAudio);
+  const duck = live.ducked && !st?.priority_speaker ? 0.35 : 1;
+  const clampGain = (v: number) => Math.min(2, Math.max(0, deaf ? 0 : v * duck));
+  // Voice and screen-share audio are set apart: a stream can be turned down or muted while
+  // its sharer is still heard, and muting the person leaves what they share alone.
+  p.setVolume(clampGain(effectiveUserVolume(uid)), Track.Source.Microphone);
+  p.setVolume(clampGain(effectiveStreamVolume(uid)), Track.Source.ScreenShareAudio);
 }
 
 function applyAllVolumes() {
@@ -573,6 +593,12 @@ function wireRoom(room: Room, gen: number) {
       markUnencrypted(uid, true);
       return;
     }
+    // A stream this device stopped watching: LiveKit subscribes on its own (on publish, or
+    // after a reconnect), so the choice is applied again here.
+    if ((pub.source === Track.Source.ScreenShare || pub.source === Track.Source.ScreenShareAudio) && voice.unwatched[uid]) {
+      void pub.setSubscribed(false);
+      return;
+    }
     if (track.kind === Track.Kind.Audio) {
       // MOBILE (M3): no attach() - a subscribed track plays natively; set its volume.
       applyVolume(participant);
@@ -718,6 +744,7 @@ function wireRoom(room: Room, gen: number) {
 
   room.on(RoomEvent.ConnectionQualityChanged, (quality: ConnectionQuality, participant: Participant) => {
     if (!mine() || participant !== room.localParticipant) return;
+
     const map: Record<ConnectionQuality, VoiceQuality> = {
       [ConnectionQuality.Excellent]: 'excellent',
       [ConnectionQuality.Good]: 'good',
@@ -840,6 +867,7 @@ function teardownLocal() {
       produce((s) => {
         s.speaking = {};
         s.media = {};
+        s.unwatched = {};
         s.focus = null;
         s.micLevel = -100;
       })
@@ -1199,6 +1227,7 @@ export async function joinVoiceRoom(roomId: string, opts: { video?: boolean } = 
   flushPendingKeys();
 
   setVoice('session', 'status', 'connected');
+  playVoiceSound('join');
   if (voiceSettings.outputDeviceId) {
     // MOBILE (M6): the saved output is an audio route on a phone.
     void selectAudioRoute(voiceSettings.outputDeviceId).catch(() => undefined);
@@ -1231,6 +1260,8 @@ export async function joinVoiceRoom(roomId: string, opts: { video?: boolean } = 
 export async function leaveVoiceRoom(): Promise<void> {
   live.movingTo = null;
   const pending = live.joinRequest;
+  const leftRoom = voice.session.status !== 'idle' ? voice.session.roomId : null;
+  if (leftRoom) playVoiceSound('leave');
   teardownLocal();
   // Hung up while the join request was still out: a leave sent now reaches the server
   // first, finds nothing, and the join then creates the state anyway - in a PM, ringing
@@ -1251,6 +1282,35 @@ export async function leaveVoiceRoom(): Promise<void> {
   } catch {
     /* the webhook / reconciler clean up regardless */
   }
+  // We have hung up, so we are in no voice room: take ourselves off every list now rather
+  // than wait for our own "left" to come back over the gateway. When that event never
+  // arrived (a lost subscription, a gateway hiccup) the room went on listing us after the
+  // call had ended, with our status already cleared. A moment later the room is read back
+  // from the server, which settles anything else the event would have told us.
+  if (voice.session.status === 'idle') {
+    forgetOwnVoiceStates();
+    if (leftRoom) {
+      window.setTimeout(() => {
+        if (voice.session.status === 'idle') void refreshVoiceStates(leftRoom).catch(() => undefined);
+      }, 1500);
+    }
+  }
+}
+
+/** Remove the signed-in user from every room's voice list (they have no voice state). */
+function forgetOwnVoiceStates() {
+  const me = auth.user?.id;
+  if (!me) return;
+  setVoice(
+    produce((s) => {
+      for (const [rid, list] of Object.entries(s.byRoom)) {
+        const i = list.findIndex((x) => x.user_id === me);
+        if (i < 0) continue;
+        list.splice(i, 1);
+        if (list.length === 0) delete s.byRoom[rid];
+      }
+    })
+  );
 }
 
 // ---- self controls ---------------------------------------------------------------------
@@ -1271,6 +1331,7 @@ async function syncMicMute() {
 }
 
 export async function setMuted(muted: boolean): Promise<void> {
+  if (voice.session.status !== 'idle' && voice.session.selfMute !== muted) playVoiceSound(muted ? 'mute' : 'unmute');
   setVoice('session', 'selfMute', muted);
   await syncMicMute();
   if (voice.session.roomId) void patchVoiceState({ self_mute: muted }).catch(() => undefined);
@@ -1287,6 +1348,7 @@ export function toggleMute(): void {
 }
 
 export async function setDeafened(deaf: boolean): Promise<void> {
+  if (voice.session.status !== 'idle' && voice.session.selfDeaf !== deaf) playVoiceSound(deaf ? 'deafen' : 'undeafen');
   batch(() => {
     setVoice('session', 'selfDeaf', deaf);
     // Deafen implies mute; undeafen restores the mic (Discord semantics).
@@ -1347,9 +1409,16 @@ export function toggleCamera(): void {
  * constraints decide what the browser grabs, the encoding what LiveKit may spend sending
  * it, and a high frame rate with a low ceiling just looks smeared.
  */
+
+/**
+ * Publish a screen share the Windows app captures itself (a source from its own picker).
+ * False when it could not start, so the caller falls back to the system picker.
+ */
+
 export async function setScreenShareEnabled(
   on: boolean,
-  quality?: { resolution: ScreenShareResolution; fps: ScreenShareFps }
+  quality?: { resolution: ScreenShareResolution; fps: ScreenShareFps },
+  /** A source from the Windows app's own picker; without one, the system picker asks. */
 ): Promise<void> {
   const room = live.room;
   if (!room) return;
@@ -1375,6 +1444,7 @@ export async function setScreenShareEnabled(
     }
   }
 }
+
 
 export function toggleScreenShare(): void {
   void setScreenShareEnabled(!voice.session.screen);
@@ -1448,6 +1518,61 @@ export function setUserLocalMuted(userId: string, muted: boolean): void {
   );
   saveJSON(LOCAL_MUTED_KEY, { ...voice.localMuted });
   applyAllVolumes();
+}
+
+export function setStreamVolume(userId: string, percent: number): void {
+  const v = Math.min(MAX_USER_VOLUME, Math.max(0, Math.round(percent)));
+  setVoice('streamVolumes', userId, v);
+  saveJSON(STREAM_VOLUMES_KEY, { ...voice.streamVolumes });
+  applyAllVolumes();
+}
+
+export function setStreamMuted(userId: string, muted: boolean): void {
+  setVoice(
+    produce((s) => {
+      if (muted) s.streamMuted[userId] = true;
+      else delete s.streamMuted[userId];
+    })
+  );
+  saveJSON(STREAM_MUTED_KEY, { ...voice.streamMuted });
+  applyAllVolumes();
+}
+
+/**
+ * Stop or resume watching someone's screen share. Stopping unsubscribes from its video and
+ * its audio, so neither is downloaded (Discord's "Stop watching"); their voice and camera
+ * are untouched. The tile stays, with a button to watch again.
+ */
+export function setStreamWatching(userId: string, watching: boolean): void {
+  setVoice(
+    produce((s) => {
+      if (watching) delete s.unwatched[userId];
+      else s.unwatched[userId] = true;
+      if (!watching && s.focus === `${userId}:screen`) s.focus = null;
+    })
+  );
+  const room = live.room;
+  if (!room) return;
+  for (const p of room.remoteParticipants.values()) {
+    if (userIdOf(p) !== userId) continue;
+    for (const pub of p.trackPublications.values()) {
+      if (pub.source === Track.Source.ScreenShare || pub.source === Track.Source.ScreenShareAudio) {
+        void pub.setSubscribed(watching);
+      }
+    }
+  }
+}
+
+/** Whether a user's screen share is coming through with audio. */
+export function hasStreamAudio(userId: string): boolean {
+  void trackVersion();
+  const room = live.room;
+  if (!room) return false;
+  for (const p of room.remoteParticipants.values()) {
+    if (userIdOf(p) !== userId) continue;
+    if (p.getTrackPublication(Track.Source.ScreenShareAudio)) return true;
+  }
+  return false;
 }
 
 export function setVoiceFocus(key: string | null): void {
@@ -1849,7 +1974,22 @@ export function initVoiceHandlers(): () => void {
         const st = payload as unknown as VoiceStateEvent;
         if (!st.room_id || !st.user_id) return;
         for (const events of live.snapshotEvents) events.push(st);
+        // A join or leave in the call we are in (not our own: those play on our side).
+        const inMyCall = voice.session.status === 'connected' && voice.session.roomId === st.room_id && st.user_id !== auth.user?.id;
+        const wasHere = inMyCall && !!voice.byRoom[st.room_id]?.some((x) => x.user_id === st.user_id);
         const applied = applyStateEvent(st);
+        // They stopped sharing (or left): their next share starts out watched.
+        if ((st.left || st.self_stream === false) && voice.unwatched[st.user_id]) {
+          setVoice(
+            produce((s) => {
+              delete s.unwatched[st.user_id];
+            })
+          );
+        }
+        if (inMyCall && applied) {
+          if (st.left && wasHere) playVoiceSound('leave');
+          else if (!st.left && !wasHere) playVoiceSound('join');
+        }
         if (st.user_id === auth.user?.id) applyOwnState(st);
         // Someone answering ends the ring for them; someone leaving may end the call.
         const call = voice.calls[st.room_id];
@@ -1922,11 +2062,15 @@ export function clearVoice(): void {
       // Keyed by the people this account has been in calls with: not for whoever signs in next.
       s.userVolumes = {};
       s.localMuted = {};
+      s.streamVolumes = {};
+      s.streamMuted = {};
     })
   );
   try {
     localStorage.removeItem(VOLUMES_KEY);
     localStorage.removeItem(LOCAL_MUTED_KEY);
+    localStorage.removeItem(STREAM_VOLUMES_KEY);
+    localStorage.removeItem(STREAM_MUTED_KEY);
   } catch {
     /* ignore */
   }

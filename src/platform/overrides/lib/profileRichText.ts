@@ -46,9 +46,16 @@
  * calls it; on mobile it returns the bio as HTML-escaped plain text. Mobile UI uses parseBio(),
  * imported from this file (TypeScript resolves `@web/lib/profileRichText` to the web original).
  */
-import { Lexer, type Token, type Tokens } from 'marked';
+import { Marked, type Token, type Tokens } from 'marked';
+import { matchLatex } from '@web/lib/latex';
+import { EMOJI_REGEX } from '@web/lib/emoji/regex';
+import { emojiCatalogIfLoaded } from '@web/lib/emoji/data';
+export type { BioEmoji } from '@web-original/lib/profileRichText';
 
 export type BioInline =
+  | { type: 'emoji'; unicode: string }
+  | { type: 'customEmoji'; id: string; name: string }
+  | { type: 'math'; tex: string }
   | { type: 'text'; text: string }
   | { type: 'br' }
   | { type: 'strong' | 'em' | 'del' | 'u' | 'code'; children: BioInline[] }
@@ -74,6 +81,14 @@ export type BioDocument = BioBlock[];
 
 /** The web's marked options (marked.setOptions in the original). */
 const LEX_OPTIONS = { gfm: true, breaks: true } as const;
+const bioLexer = new Marked(LEX_OPTIONS);
+bioLexer.use({ extensions: [{ name: 'bioMath', level: 'inline', start: (src: string) => src.indexOf('$'), tokenizer(src: string) {
+  const math = matchLatex(src, 0);
+  if (math) return { type: 'bioMath', raw: src.slice(0, math.end), tex: math.tex };
+} }, { name: 'bioCustomEmoji', level: 'inline', start: (src: string) => src.indexOf('<'), tokenizer(src: string) {
+  const hit = /^<a?:([A-Za-z0-9_]{2,32}):([0-9]+)>/.exec(src);
+  if (hit) return { type: 'bioCustomEmoji', raw: hit[0], name: hit[1], id: hit[2] };
+} }] });
 
 // ---- text --------------------------------------------------------------------------------------
 
@@ -202,6 +217,8 @@ function inlineFrom(tokens: Token[] | undefined, ctx: InlineContext): BioInline[
   };
 
   for (const token of tokens ?? []) {
+    if (token.type === 'bioMath') { top().push({ type: 'math', tex: (token as Tokens.Generic).tex }); continue; }
+    if (token.type === 'bioCustomEmoji') { const emoji = token as Tokens.Generic; top().push({ type: 'customEmoji', id: emoji.id, name: emoji.name }); continue; }
     if (token.type === 'html') {
       const html = (token as Tokens.Tag).text;
       if (/^<!--/.test(html.trim())) continue;
@@ -425,15 +442,50 @@ export function parseBio(src: string): BioDocument {
   const text = src.trim();
   if (!text) return [];
   try {
-    return blocksFrom(new Lexer(LEX_OPTIONS).lex(text));
+    return richBlocks(blocksFrom(bioLexer.lexer(text)));
   } catch {
     // marked never throws on input it was given as text, but a bio is not worth a crash.
     return [{ type: 'paragraph', children: [{ type: 'text', text }] }];
   }
 }
 
+function richInlines(nodes: BioInline[]): BioInline[] {
+  return nodes.flatMap((node): BioInline[] => {
+    if (node.type === 'code') return [node];
+    if ('children' in node) {
+      if (node.type === 'link' && node.children.length === 1 && node.children[0]?.type === 'text' && node.children[0].text === node.href) return [node];
+      return [{ ...node, children: richInlines(node.children) }];
+    }
+    if (node.type !== 'text') return [node];
+    const matcher = new RegExp(`${EMOJI_REGEX.source}|:[A-Za-z0-9_+-]{2,32}:|\\$[^$\\n]+\\$`, 'gu');
+    const out: BioInline[] = []; let at = 0;
+    for (const hit of node.text.matchAll(matcher)) {
+      const raw = hit[0];
+      const unicode = raw.startsWith(':') ? emojiCatalogIfLoaded()?.byShortcode.get(raw.slice(1, -1).toLowerCase())?.unicode : raw;
+      if (!unicode) continue;
+      if (hit.index! > at) out.push({ type: 'text', text: node.text.slice(at, hit.index) });
+      out.push(raw.startsWith('$') ? { type: 'math', tex: raw.slice(1, -1) } : { type: 'emoji', unicode });
+      at = hit.index! + raw.length;
+    }
+    if (at < node.text.length) out.push({ type: 'text', text: node.text.slice(at) });
+    return out;
+  });
+}
+function richBlocks(blocks: BioBlock[]): BioBlock[] {
+  return blocks.map((block) => {
+    if (block.type === 'paragraph' || block.type === 'heading') return { ...block, children: richInlines(block.children) };
+    if (block.type === 'blockquote') return { ...block, children: richBlocks(block.children) };
+    if (block.type === 'list') return { ...block, items: block.items.map((item) => ({ ...item, children: richBlocks(item.children) })) };
+    if (block.type === 'table') return { ...block, header: block.header.map(richInlines), rows: block.rows.map((row) => row.map(richInlines)) };
+    return block;
+  });
+}
+export function parseProfileBio(src: string): { html: string; emojis: import('@web-original/lib/profileRichText').BioEmoji[] } {
+  return { html: markdownAndHtmlToSanitizedBioHtml(src), emojis: [] };
+}
+
 function inlinePlain(nodes: BioInline[]): string {
-  return nodes.map((n) => (n.type === 'text' ? n.text : n.type === 'br' ? '\n' : inlinePlain(n.children))).join('');
+  return nodes.map((n) => (n.type === 'text' ? n.text : n.type === 'emoji' ? n.unicode : n.type === 'customEmoji' ? `:${n.name}:` : n.type === 'math' ? n.tex : n.type === 'br' ? '\n' : inlinePlain(n.children))).join('');
 }
 
 /** The bio's text without formatting, blocks separated by blank lines (previews, a11y labels). */

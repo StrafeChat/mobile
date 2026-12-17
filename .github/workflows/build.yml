@@ -52,6 +52,7 @@ jobs:
       - run: npm run check:i18n
       - run: npm run check:overrides
       - run: npm run check:drift
+      - run: npm run check:icons
       - run: npm audit --audit-level=high
   android:
     needs: validate

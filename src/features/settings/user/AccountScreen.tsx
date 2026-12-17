@@ -1,3 +1,4 @@
+import { ProfileBioEditor } from '../components/ProfileBioEditor';
 /**
  * My Account: the profile editor (ProfileSettingsPage).
  *
@@ -34,7 +35,7 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { PROFILE_IMAGE_MAX_BYTES, asUploadFile, pickImage } from '../hooks/pickImage';
 
 /** Server limits (equinox users/schema.go). */
-export const PROFILE_LIMITS = { displayName: 32, pronouns: 40, aboutMe: 190, bio: 190 } as const;
+export const PROFILE_LIMITS = { displayName: 32, pronouns: 40, aboutMe: 190, bio: 8000 } as const;
 
 export interface ProfileDraft {
   displayName: string;
@@ -136,6 +137,7 @@ export function AccountScreen() {
   }, []);
 
   async function save() {
+    if (Array.from(draft.bio.trim()).length > PROFILE_LIMITS.bio) { setProfileError(t('errors.api.bioTooLong')); return; }
     if (!auth.user || saving) return;
     setProfileError('');
     setSaving(true);
@@ -311,14 +313,15 @@ export function AccountScreen() {
             />
           </View>
           {bioTab === 'edit' ? (
-            <TextArea
+            <ProfileBioEditor
               value={draft.bio}
               onChangeText={(v) => edit({ bio: v })}
-              maxLength={PROFILE_LIMITS.bio}
-              minRows={5}
-              maxRows={12}
+              maxLength={PROFILE_LIMITS.bio * 2}
+              countLength={(value) => Array.from(value.trim()).length}
+              minRows={10}
+              maxRows={20}
               placeholder={t('settings.profile.bioPlaceholder')}
-              hint={t('mobile.settings.bioHint')}
+              hint={t('settings.profile.bioHint')}
               accessibilityLabel={t('settings.profile.bio')}
               disabled={saving}
             />

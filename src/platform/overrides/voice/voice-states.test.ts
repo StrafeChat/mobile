@@ -29,6 +29,8 @@ interface FakeRoom {
   emit(event: string, ...args: unknown[]): void;
 }
 
+jest.mock('@/platform/voice/sounds', () => ({ playVoiceSound: jest.fn() }));
+
 jest.mock('livekit-client', () => {
   const actual = jest.requireActual<typeof import('livekit-client')>('livekit-client');
   const rooms: unknown[] = [];

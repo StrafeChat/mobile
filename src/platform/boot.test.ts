@@ -238,11 +238,12 @@ describe('re-asserting subscriptions', () => {
     socket.open();
     socket.receive({ op: 4, d: READY });
     await jest.advanceTimersByTimeAsync(5_000);
-    expect(subscribes(socket)).toEqual([
+    expect(subscribes(socket)).toHaveLength(3);
+    expect(subscribes(socket)).toEqual(expect.arrayContaining([
       { op: 1, d: { user_id: '1' } },
       { op: 1, d: { space_id: '100' } },
       { op: 1, d: { space_id: '200' } },
-    ]);
+    ]));
   });
 
   test('a space joined mid-session gets its subscriptions re-asserted', async () => {

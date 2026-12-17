@@ -14,6 +14,10 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getUserMutuals } from '@web/api/users';
+import { getUserConnections, type ShownConnection } from '@web/api/connections';
+import { MessageBody } from '@/features/chat/body/MessageBody';
+import { openLink } from '../links';
 import { createPM } from '@web/api/rooms';
 import { putRelationship, removeRelationship, unblockUser } from '@web/api/relationships';
 import { authorizeUrl, getPublicApplication } from '@web/api/developers';
@@ -25,7 +29,7 @@ import { confirmDialog } from '@web/stores/confirmDialog';
 import { buildUserMenuItems } from '@web/lib/userContextMenu';
 import { t } from '@web/i18n/t';
 import { useSolid } from '@/bridge/solid';
-import { useInstance, useMyId, useProfileSubject, useRelationshipType, useSpace } from '@/data';
+import { useInstance, useMyId, useProfileSubject, useRelationshipType, useRelationship, useSpace } from '@/data';
 import { openNav, openRoom, setSelectedSpaceId } from '@/shell/state';
 import { joinVoiceFromUi } from '@/features/voice';
 import { useTheme } from '@/theme';
@@ -39,18 +43,18 @@ import {
   ListRow,
   ListSection,
   RolePill,
+  SegmentedControl,
   Text,
   showActionSheet,
   toast,
 } from '@/ui';
-import { backToShell, goBack, messageUser, openSafetyScreen } from '../navigation';
+import { backToShell, goBack, messageUser, openSafetyScreen, openProfileScreen } from '../navigation';
 import { copyText, errorMessage } from '../util';
 import { BioView } from './BioView';
 import { IdentityBlock } from './IdentityBlock';
 import { ProfileActivity } from './ProfileActivity';
 import { ProfileArt } from './ProfileArt';
 import { BirthdayFact, SectionLabel } from './ProfileSheetHost';
-import { useMutualSpaceIds } from './mutual';
 import { ReadableWidth } from '../shared/ReadableWidth';
 
 function MutualSpaceRow({ spaceId }: { spaceId: string }) {
@@ -68,6 +72,12 @@ function MutualSpaceRow({ spaceId }: { spaceId: string }) {
       }}
     />
   );
+}
+
+function MutualFriendRow({ userId }: { userId: string }) {
+  const rel = useRelationship(userId); const user = rel?.user;
+  const name = user?.display_name || user?.username || userId;
+  return <ListRow title={name} subtitle={user?.username} leading={<Avatar user={user ?? userId} name={name} uri={user?.avatar} size="lg" />} chevron onPress={() => openProfileScreen(userId)} />;
 }
 
 function useBotApp(userId: string, bot: boolean | undefined): boolean {
@@ -103,7 +113,23 @@ export function FullProfileScreen() {
   const built = useProfileSubject(userId, { roomId, spaceId });
   const subject: (UserProfileFullSubject | NonNullable<typeof built>) | undefined = stored ?? built;
   const rel = useRelationshipType(userId);
-  const mutual = useMutualSpaceIds(userId, me);
+  const [tab, setTab] = useState<'profile' | 'member' | 'mutual'>('profile');
+  const [mutualTab, setMutualTab] = useState<'spaces' | 'friends'>('spaces');
+  const [mutual, setMutual] = useState<{ spaces: string[]; friends: string[] }>({ spaces: [], friends: [] });
+  const [mutualError, setMutualError] = useState(false);
+  const [mutualLoading, setMutualLoading] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [connections, setConnections] = useState<ShownConnection[]>([]);
+  useEffect(() => { setTab('profile'); setMutualTab('spaces'); }, [userId]);
+  useEffect(() => {
+    let live = true; setConnections([]); setMutual({ spaces: [], friends: [] }); setMutualError(false);
+    void getUserConnections(userId).then((data) => { if (live) setConnections(data.connections); }).catch(() => undefined);
+    if (userId !== me) {
+      setMutualLoading(true);
+      void getUserMutuals(userId).then((data) => { if (live) setMutual(data); }).catch(() => { if (live) setMutualError(true); }).finally(() => { if (live) setMutualLoading(false); });
+    }
+    return () => { live = false; };
+  }, [userId, me, retry]);
   const botInstallable = useBotApp(userId, subject?.bot);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -134,7 +160,7 @@ export function FullProfileScreen() {
       <View style={{ flex: 1, backgroundColor: theme.colors.card }}>
         <Header title={subject.displayName} onBack={goBack} border={false} />
         <ReadableWidth>
-          <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+          <ScrollView key={userId} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
             <ProfileArt
               userId={subject.userId}
               displayName={subject.displayName}
@@ -262,7 +288,7 @@ export function FullProfileScreen() {
     <View style={{ flex: 1, backgroundColor: theme.colors.card }}>
       <Header title={subject.displayName} onBack={goBack} border={false} />
       <ReadableWidth>
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+        <ScrollView key={userId} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
           <ProfileArt
             userId={subject.userId}
             originId={'originId' in subject ? subject.originId : undefined}
@@ -306,12 +332,24 @@ export function FullProfileScreen() {
               <IconButton icon="ellipsis" label={t('mobile.ui.moreOptions')} onPress={more} />
             </View>
             <ProfileActivity userId={subject.userId} />
+            <SegmentedControl value={tab} onChange={setTab} accessibilityLabel={t('profile.viewFull')} items={[
+              { id: 'profile', label: t('profile.tabs.profile') },
+              ...(spaceId ? [{ id: 'member' as const, label: t('profile.tabs.member') }] : []),
+              ...(!isSelf ? [{ id: 'mutual' as const, label: t('profile.tabs.mutual') }] : []),
+            ]} />
+            {tab === 'profile' ? <>
             <BirthdayFact birthday={subject.birthday} />
+            {subject.aboutMe?.trim() ? <MessageBody text={subject.aboutMe.trim()} roomId="" spaceId={spaceId} allowLinkPreviews={false} compactInvites /> : null}
             <Divider />
             <View>
               <SectionLabel>{t('settings.profile.bio')}</SectionLabel>
               {subject.bio?.trim() ? <BioView source={subject.bio.trim()} /> : <Text tone="muted">{t('profile.noBio')}</Text>}
             </View>
+            {connections.length ? <ListSection title={t('connections.title')}>
+              {connections.map((connection, index) => <ListRow key={`${connection.provider}:${index}`} title={connection.name} subtitle={connection.verified ? t('connections.verified') : t('connections.notVerified')} icon={connection.provider === 'domain' ? 'globe' : connection.provider} onPress={connection.url ? () => openLink(connection.url!) : undefined} />)}
+            </ListSection> : null}
+            </> : null}
+            {tab === 'member' ? <>
             {subject.spaceRoles?.length ? (
               <View>
                 <SectionLabel>{t('profile.roles')}</SectionLabel>
@@ -330,13 +368,15 @@ export function FullProfileScreen() {
                 {subject.joinedAtLabel}
               </Text>
             ) : null}
+            </> : null}
           </View>
-          {mutual.length > 0 ? (
-            <ListSection title={t('mobile.room.mutualSpaces', { count: mutual.length })} style={{ marginTop: 16 }}>
-              {mutual.map((id) => (
-                <MutualSpaceRow key={id} spaceId={id} />
-              ))}
-            </ListSection>
+          {tab === 'mutual' ? (
+            <View style={{ gap: 12, marginTop: 16, paddingHorizontal: 16 }}>
+              <SegmentedControl value={mutualTab} onChange={setMutualTab} items={[{ id: 'spaces', label: t('profile.tabs.mutualSpaces'), badge: mutual.spaces.length }, { id: 'friends', label: t('profile.tabs.mutualFriends'), badge: mutual.friends.length }]} />
+              {mutualLoading ? <Text tone="muted">{t('profile.mutual.loading')}</Text> : mutualError ? <><Text tone="danger">{t('profile.mutual.loadFailed')}</Text><Button variant="secondary" title={t('common.retry')} onPress={() => setRetry((n) => n + 1)} /></> :
+                mutualTab === 'spaces' ? <ListSection>{mutual.spaces.length ? mutual.spaces.map((id) => <MutualSpaceRow key={id} spaceId={id} />) : <Text tone="muted">{t('profile.mutual.spacesEmptyTitle')}</Text>}</ListSection> :
+                <ListSection>{mutual.friends.length ? mutual.friends.map((id) => <MutualFriendRow key={id} userId={id} />) : <Text tone="muted">{t('profile.mutual.friendsEmptyTitle')}</Text>}</ListSection>}
+            </View>
           ) : null}
           {!isSelf ? (
             <ListSection style={{ marginTop: 16 }}>

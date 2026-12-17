@@ -32,7 +32,7 @@ import { createDevice as apiCreateDevice, listOwnDevices, revokeDevice } from '@
 import { toMatrixUserId } from '@web/lib/e2ee/constants';
 import { instance, loadInstanceInfo } from '@web/stores/instance';
 import { cryptoHost } from '../../crypto/host';
-import { DeviceId, OlmMachine, UserId } from '../../crypto/matrixSdkCrypto';
+import { DeviceId, OlmMachine, UserId, hostHandleOf } from '../../crypto/matrixSdkCrypto';
 import { trackKeyBackupOperation } from './backupActivity';
 import { createPassphrase, deletePassphrase, passphraseReadable, readPassphrase } from './passphrase';
 
@@ -418,6 +418,17 @@ function machineFor(userId: string): Promise<OlmMachine> {
     if (!store.exists && established) throw new E2eeStoreUnusableError(storeName, new E2eeStoreMissingError(established));
 
     let deviceId = getLocalDeviceId(userId);
+    // A device whose keys are already published must never acquire a new identity
+    // under the same id, even if this install predates the established-store marker.
+    if (deviceId && !store.exists && (await listOwnDevices()).some((d) => d.device_id === deviceId && d.has_keys)) {
+      guard();
+      const staleId = deviceId;
+      const created = await apiCreateDevice();
+      guard();
+      deviceId = created.device_id;
+      setLocalDeviceId(userId, deviceId);
+      revokeDevice(staleId).catch(() => undefined);
+    }
     // The store survived but our record of its device did not: reuse the store's device
     // rather than provisioning an orphan the mismatch path would then have to revoke.
     if (!deviceId && store.exists && store.marker?.userId === toMatrixUserId(userId)) {
@@ -473,6 +484,37 @@ function machineFor(userId: string): Promise<OlmMachine> {
     machinePromise = null;
   });
   return promise;
+}
+
+export function getCurrentUserId(): string | null { return currentUserId; }
+let replacing: Promise<void> | null = null;
+/** Replace a stale identity, carrying room keys entirely inside the crypto host. */
+export function replaceDeviceIdentity(userId: string): Promise<void> {
+  if (!replacing) replacing = replaceIdentity(userId).finally(() => { replacing = null; });
+  return replacing;
+}
+async function replaceIdentity(userId: string): Promise<void> {
+  if (!machinePromise || currentUserId !== userId) return;
+  const old = await machinePromise;
+  const { handle, generation } = hostHandleOf(old);
+  const { session } = await cryptoHost.call('machine.exportReplacement', { handle }, { generation });
+  try {
+    const created = await apiCreateDevice();
+    if (currentUserId !== userId) return;
+    const previousId = currentDeviceId;
+    openAttempt++;
+    old.close();
+    await discardStore(userId);
+    setLocalDeviceId(userId, created.device_id);
+    machinePromise = null;
+    openedMachine = null;
+    const next = await getMachine(userId);
+    const target = hostHandleOf(next);
+    await cryptoHost.call('machine.importReplacement', { handle: target.handle, session }, { generation: target.generation });
+    if (previousId) void revokeDevice(previousId).catch(() => undefined);
+  } finally {
+    void cryptoHost.call('machine.closeReplacement', { session }, { generation }).catch(() => undefined);
+  }
 }
 
 export function getCurrentDeviceId(): string | null {

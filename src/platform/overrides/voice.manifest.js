@@ -8,6 +8,7 @@
  */
 module.exports = {
   WEB_MODULE_OVERRIDES: {
+    'lib/voice/sounds': 'src/platform/overrides/voice/lib/voice/sounds.ts',
     'stores/voice': 'src/platform/overrides/voice/stores/voice.ts',
     'lib/voice/e2ee': 'src/platform/overrides/voice/lib/voice/e2ee.ts',
     'lib/voice/micPipeline': 'src/platform/overrides/voice/lib/voice/micPipeline.ts',

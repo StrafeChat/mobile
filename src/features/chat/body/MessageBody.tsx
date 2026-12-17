@@ -70,6 +70,7 @@ export interface MessageBodyProps {
   italic?: boolean;
   /** Don't render embeds or cards (reply previews, compact surfaces). */
   inlineOnly?: boolean;
+  compactInvites?: boolean;
   numberOfLines?: number;
   /** Links not to preview: the ones a bot's embed on the same message already shows a card for
    * (compared normalized, so a link written `https://Example.com` matches the embed's
@@ -187,13 +188,14 @@ interface BlockOptions {
   muted: string;
   allowLinkPreviews: boolean;
   inlineOnly: boolean;
+  compactInvites: boolean;
   jumbo: boolean;
   embedded: boolean;
 }
 
-function Embed({ href, embed, allowLinkPreviews }: { href: string; embed: LinkEmbed; allowLinkPreviews: boolean }) {
+function Embed({ href, embed, allowLinkPreviews, compact = false }: { href: string; embed: LinkEmbed; allowLinkPreviews: boolean; compact?: boolean }) {
   return embed.kind === 'invite' ? (
-    <InviteEmbed code={embed.code} />
+    <InviteEmbed code={embed.code} compact={compact} />
   ) : (
     <MediaEmbed href={href} kind={embed.media} allowLinkPreviews={allowLinkPreviews} />
   );
@@ -232,7 +234,7 @@ function renderBlocks(
       );
       if (!opts.inlineOnly) {
         for (const [j, e] of b.embeds.entries()) {
-          out.push(<Embed key={`${key}.e${j}`} href={e.href} embed={e.embed} allowLinkPreviews={opts.allowLinkPreviews} />);
+          out.push(<Embed key={`${key}.e${j}`} href={e.href} embed={e.embed} allowLinkPreviews={opts.allowLinkPreviews} compact={opts.compactInvites} />);
         }
       }
       return;
@@ -241,7 +243,7 @@ function renderBlocks(
       out.push(
         <View key={key} style={styles.embedLink}>
           <RNText style={opts.base}>{renderInlineNode(b.node, theme, `${key}.l`)}</RNText>
-          {opts.inlineOnly ? null : <Embed href={b.node.href} embed={b.embed} allowLinkPreviews={opts.allowLinkPreviews} />}
+          {opts.inlineOnly ? null : <Embed href={b.node.href} embed={b.embed} allowLinkPreviews={opts.allowLinkPreviews} compact={opts.compactInvites} />}
         </View>,
       );
       return;
@@ -339,6 +341,7 @@ export const MessageBody = memo(function MessageBody({
   color,
   italic,
   inlineOnly = false,
+  compactInvites = false,
   numberOfLines,
   skipPreviewUrls,
   embedded = false,
@@ -381,7 +384,7 @@ export const MessageBody = memo(function MessageBody({
           {trailing != null ? <RNText style={base}>{trailing}</RNText> : null}
         </View>
       ) : (
-        <View>{renderBlocks(blocks, theme, { base, muted, allowLinkPreviews, inlineOnly, jumbo, embedded }, 'b', trailing, leading)}</View>
+        <View>{renderBlocks(blocks, theme, { base, muted, allowLinkPreviews, inlineOnly, compactInvites, jumbo, embedded }, 'b', trailing, leading)}</View>
       )}
       {previews.map((u) => (
         <LinkPreview key={u} url={u} />

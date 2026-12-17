@@ -8,12 +8,17 @@ import { ScrollView, Text as RNText, View, type TextStyle } from 'react-native';
 import { parseBio, type BioBlock, type BioInline } from '@/platform/overrides/lib/profileRichText';
 import { useTheme, type Theme } from '@/theme';
 import { Icon, MONO_FONT, textStyle, withAlpha } from '@/ui';
+import { EmojiGlyph, InlineCustomEmoji, InlineMath } from '@/features/chat/body/inline';
+import { useEmojiCatalog } from '@/features/composer/hooks/useEmojiCatalog';
 import { openLink } from '../links';
 
 function inlines(nodes: BioInline[], theme: Theme, key: string): ReactNode {
   return nodes.map((n, i) => {
     const k = `${key}.${i}`;
     switch (n.type) {
+      case 'emoji': return <EmojiGlyph key={k} emoji={n.unicode} size={theme.font(21)} />;
+      case 'customEmoji': return <InlineCustomEmoji key={k} id={n.id} name={n.name} />;
+      case 'math': return <InlineMath key={k} tex={n.tex} />;
       case 'text':
         return <Fragment key={k}>{n.text}</Fragment>;
       case 'br':
@@ -149,7 +154,8 @@ function blocks(list: BioBlock[], theme: Theme, base: TextStyle, key: string): R
 
 export const BioView = memo(function BioView({ source }: { source: string }) {
   const theme = useTheme();
-  const doc = useMemo(() => parseBio(source), [source]);
-  const base: TextStyle = { ...textStyle(theme, 'body'), color: theme.colors.foreground };
+  const catalog = useEmojiCatalog();
+  const doc = useMemo(() => parseBio(source), [source, catalog]);
+  const base: TextStyle = { ...textStyle(theme, 'body'), color: theme.colors.foreground, lineHeight: theme.font(28) };
   return <View style={{ gap: 8 }}>{blocks(doc, theme, base, 'b')}</View>;
 });

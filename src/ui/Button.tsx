@@ -129,7 +129,7 @@ export function Button({
           color={p.fg}
           numberOfLines={1}
           maxFontSizeMultiplier={1.6}
-          style={[{ fontSize: theme.font(fontSize) }, isLink ? { textDecorationLine: 'underline' } : null]}
+          style={[{ fontSize: theme.font(fontSize), textAlign: 'center' }, isLink ? { textDecorationLine: 'underline' } : null]}
         >
           {title}
         </Text>

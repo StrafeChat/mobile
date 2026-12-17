@@ -1,3 +1,4 @@
+import type { BackupPassphraseCopy } from '../../../web/src/api/devices';
 /**
  * The wire protocol between the app (Hermes) and the crypto host page (the hidden WebView
  * running matrix-sdk-crypto-wasm). Imported by both sides - src/platform/crypto on the app
@@ -9,7 +10,7 @@
  */
 
 /** Bumped whenever a message or method shape changes; the app refuses a page that differs. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /**
  * The page's origin. `.invalid` is reserved (RFC 6761) and never resolves, so nothing can
@@ -300,6 +301,9 @@ export interface HostMethods {
   'machine.enableBackupV1': M<H & { publicKey: string; version: string }, null>;
   'machine.backupRoomKeys': M<H, WireRequest | null>;
   'machine.roomKeyCounts': M<H, { total: number; backedUp: number }>;
+  'machine.exportReplacement': M<H, { session: number }>;
+  'machine.importReplacement': M<H & { session: number }, { imported: number }>;
+  'machine.closeReplacement': M<{ session: number }, null>;
   'machine.importExportedRoomKeys': M<H & { exported: string }, WireImportResult>;
 
   'device.setLocalTrust': M<H & { userId: string; deviceId: string; trust: number }, null>;
@@ -312,13 +316,14 @@ export interface HostMethods {
    * Make a new backup key pair and recovery code inside the page. The private key leaves the
    * page only wrapped under the code (web/src/lib/e2ee/recoveryCode.ts, run in the page).
    */
-  'backup.prepare': M<Record<string, never>, { code: string; publicKey: string; wrapped: string; salt: string }>;
+  'backup.prepare': M<{ passphrase?: string }, { code: string; publicKey: string; wrapped: string; salt: string; passphrase?: BackupPassphraseCopy }>;
   /** Unwrap the backup key with a recovery code and keep it in the page under a session id. */
-  'backup.restoreOpen': M<{ wrapped: string; salt: string; code: string; publicKey: string }, { session: number }>;
+  'backup.restoreOpen': M<{ wrapped: string; salt: string; code: string; publicKey: string; kind?: 'code' | 'passphrase'; passphrase?: BackupPassphraseCopy | null }, { session: number }>;
   /** Decrypt one page of backed-up sessions into the session; the plaintext stays in the page. */
   'backup.restoreAddPage': M<{ session: number; rooms: WireBackupRooms }, { total: number; failed: number }>;
   /** Import everything collected into the machine, then forget the key. */
   'backup.restoreImport': M<H & { session: number; version: string }, { importedCount: number; totalCount: number; total: number; failed: number }>;
+  'backup.wrapPassphrase': M<{ wrapped: string; salt: string; code: string; publicKey: string; kind?: 'code' | 'passphrase'; passphrase?: BackupPassphraseCopy | null; next: string }, BackupPassphraseCopy>;
   'backup.restoreClose': M<{ session: number }, null>;
 }
 

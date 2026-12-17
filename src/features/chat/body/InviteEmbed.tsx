@@ -19,29 +19,41 @@ import { errorText, openInvitePage, openSpace } from '../navigation';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; preview: InvitePreview };
 
+const readyPreviews = new Map<string, { at: number; preview: InvitePreview }>();
+function cachedPreview(code: string): State {
+  const cached = readyPreviews.get(code);
+  return cached && Date.now() - cached.at < 300_000 ? { status: 'ready', preview: cached.preview } : { status: 'loading' };
+}
+
 const previews = new Map<string, Promise<InvitePreview>>();
 
-/** One request per code per session (rows are recycled and remounted while scrolling). */
+/** Coalesce in-flight requests; loaded previews stay cached across recycled rows. */
 function loadPreview(code: string): Promise<InvitePreview> {
   let p = previews.get(code);
   if (!p) {
-    p = getInvitePreview(code);
-    p.catch(() => previews.delete(code));
+    p = getInvitePreview(code).then((preview) => {
+      readyPreviews.set(code, { at: Date.now(), preview });
+      if (readyPreviews.size > 200) readyPreviews.delete(readyPreviews.keys().next().value!);
+      return preview;
+    });
+    p.then(() => previews.delete(code), () => previews.delete(code));
     previews.set(code, p);
   }
   return p;
 }
 
-export function InviteEmbed({ code }: { code: string }) {
+export function InviteEmbed({ code, compact = false }: { code: string; compact?: boolean }) {
   const theme = useTheme();
   const maxW = useMediaMaxWidth(448);
-  const [state, setState] = useState<State>({ status: 'loading' });
+  const [state, setState] = useState<State>(() => cachedPreview(code));
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
 
   useEffect(() => {
     let live = true;
-    setState({ status: 'loading' });
+    const cached = cachedPreview(code);
+    setState(cached);
+    if (cached.status === 'ready') return;
     loadPreview(code).then(
       (preview) => live && setState({ status: 'ready', preview }),
       () => live && setState({ status: 'error' }),
@@ -56,13 +68,13 @@ export function InviteEmbed({ code }: { code: string }) {
 
   const card = [
     styles.card,
-    { width: maxW, borderColor: theme.colors.border, backgroundColor: theme.colors.card, borderRadius: theme.radii.xl },
+    { width: compact ? '100%' as const : maxW, maxWidth: 448, borderColor: theme.colors.border, backgroundColor: theme.colors.card, borderRadius: theme.radii.xl },
   ];
 
   if (state.status === 'loading') {
     return (
       <View style={[card, styles.pad]} accessibilityLabel={t('invite.loading')}>
-        <Skeleton height={80} radius={theme.radii.md} />
+        {!compact ? <Skeleton height={80} radius={theme.radii.md} /> : null}
         <View style={styles.row}>
           <Skeleton width={56} height={56} radius={theme.radii.lg} />
           <View style={styles.flex}>
@@ -111,6 +123,16 @@ export function InviteEmbed({ code }: { code: string }) {
     }
   };
 
+  if (compact) return <View style={[card, { padding: 12, gap: 8 }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ width: 36, height: 36, borderRadius: theme.radii.md, overflow: 'hidden', backgroundColor: theme.colors.muted, alignItems: 'center', justifyContent: 'center' }}>
+        {icon ? <Image source={{ uri: icon }} style={{ width: 36, height: 36 }} /> : <Text>{acronym}</Text>}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text weight="semibold" numberOfLines={1}>{space.name}</Text>{inviter?.display_name ? <Text variant="caption" numberOfLines={1}>{t('invite.invitedBy', { name: inviter.display_name })}</Text> : null}</View>
+      <Button size="sm" title={member ? t('invite.goToSpace') : t('invite.joinSpace')} loading={joining} onPress={() => member ? openSpace(space.id) : void join()} style={{ alignSelf: 'center' }} />
+    </View>
+    {joinError ? <Text tone="danger" variant="caption">{joinError}</Text> : null}
+  </View>;
   return (
     <View style={card}>
       {banner ? <Image source={{ uri: banner }} style={styles.banner} contentFit="cover" recyclingKey={banner} /> : null}

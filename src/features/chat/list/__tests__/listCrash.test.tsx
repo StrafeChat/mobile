@@ -15,6 +15,7 @@ import '@/data/testing/webMocks';
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '@web/i18n/t';
+import { forgetScrollPosition } from '@web/lib/scrollPositions';
 import { setRooms } from '@web/stores/rooms';
 import { setMessages } from '@web/stores/messages';
 import { setReadState } from '@web/stores/readState';
@@ -67,7 +68,7 @@ const mockAck = { setBottomVisibleMessageId: jest.fn(), dispose: jest.fn() };
 jest.mock('@/platform/overrides/lib/viewportAck', () => ({ createRoomViewportAck: () => mockAck }));
 
 /** What the stand-in's ref saw: every recompute, and the ones that would have thrown. */
-const mockList = { recomputes: 0, outOfBounds: 0 };
+const mockList = { recomputes: 0, outOfBounds: 0, scrollToEnd: jest.fn() };
 jest.mock('@shopify/flash-list', () => {
   const React = require('react');
   const RN = require('react-native');
@@ -97,7 +98,7 @@ jest.mock('@shopify/flash-list', () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- on the follow-up commit, as FlashList's onCommitEffect
       }, [renderId]);
       React.useImperativeHandle(ref, () => ({
-        scrollToEnd: jest.fn(),
+        scrollToEnd: mockList.scrollToEnd,
         scrollToIndex: jest.fn(async () => undefined),
         getAbsoluteLastScrollOffset: () => 0,
         getLayout: () => undefined,
@@ -117,7 +118,7 @@ jest.mock('@shopify/flash-list', () => {
       }, []);
       return React.createElement(
         RN.View,
-        { testID: 'message-list' },
+        { testID: 'message-list', ...p },
         p.data.map((item: unknown, index: number) => React.createElement(React.Fragment, { key: p.keyExtractor(item) }, p.renderItem({ item, index }))),
       );
     },
@@ -139,10 +140,12 @@ const { MessageList } = require('../MessageList') as typeof import('../MessageLi
 beforeEach(() => {
   jest.useFakeTimers();
   resetStores();
+  forgetScrollPosition('r');
   setRooms({ rooms: [pm('r', user('a'), { last_message_id: '4' })] });
   setReadState('byRoom', 'r', { lastReadMessageId: '4', mentionCount: 0 });
   setMessages('byRoom', 'r', ['1', '2', '3', '4'].map((id) => message('r', id, 'a')));
   setMessages('hasMoreOlder', 'r', false);
+  mockList.scrollToEnd.mockClear();
   mockList.recomputes = 0;
   mockList.outOfBounds = 0;
   mockEnter.mockClear();
@@ -206,6 +209,19 @@ describe('message list: rows removed', () => {
   });
 });
 
+describe('message list: reader movement wins over pending follow', () => {
+  test('a queued follow frame cannot snap the reader back after they begin scrolling', async () => {
+    const view = await render(<MessageList roomId="r" spaceId={null} />);
+    await act(async () => { jest.advanceTimersByTime(600); });
+    mockList.scrollToEnd.mockClear();
+    await act(async () => { setMessages('scrollToBottomTick', 'r', 1); });
+    await fireEvent(screen.getByTestId('message-list'), 'scrollBeginDrag');
+    await act(async () => { jest.advanceTimersByTime(32); });
+    expect(mockList.scrollToEnd).not.toHaveBeenCalled();
+    await act(async () => view.unmount());
+  });
+});
+
 describe('guarded FlashList calls', () => {
   const warn = () => jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -254,7 +270,7 @@ describe('taps whose store call fails', () => {
     setMessages('hasMoreNewer', 'r', true);
     const view = await render(<MessageList roomId="r" spaceId={null} />);
     await act(async () => {
-      fireEvent.press(screen.getByText(t('messages.jumpToPresent')));
+      await fireEvent.press(screen.getByText(t('messages.jumpToPresent')));
     });
     expect(jump).toHaveBeenCalledWith('r');
     expect(toastStore.get()?.tone).toBe('error');
@@ -272,7 +288,7 @@ describe('taps whose store call fails', () => {
     ]);
     const view = await render(<MessageList roomId="r" spaceId={null} />);
     await act(async () => {
-      fireEvent.press(screen.getByHintText(t('messages.replyJump')));
+      await fireEvent.press(screen.getByHintText(t('messages.replyJump')));
     });
     expect(jump).toHaveBeenCalledWith('r', '1');
     expect(toastStore.get()?.tone).toBe('error');

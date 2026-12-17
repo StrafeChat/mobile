@@ -8,6 +8,11 @@ const para = (doc: BioBlock[], i = 0) => {
 };
 
 describe('parseBio', () => {
+  it('recognizes custom emoji and inline or multiline equations without parsing code', () => {
+    expect(para(parseBio('<:wave:123456> $x^2$ `😀`'))).toEqual([{ type: 'customEmoji', id: '123456', name: 'wave' }, { type: 'text', text: ' ' }, { type: 'math', tex: 'x^2' }, { type: 'text', text: ' ' }, { type: 'code', children: [{ type: 'text', text: '😀' }] }]);
+    expect(para(parseBio('$$\nx^2 + y^2\n$$'))).toEqual([{ type: 'math', tex: '\nx^2 + y^2\n' }]);
+  });
+
   it('is empty for an empty bio', () => {
     expect(parseBio('   ')).toEqual([]);
   });
@@ -30,7 +35,9 @@ describe('parseBio', () => {
   it('decodes character references in text but not in code', () => {
     const doc = parseBio('a &amp; b &lt;3 &#x1F600; `&amp;`');
     expect(para(doc)).toEqual([
-      { type: 'text', text: 'a & b <3 \u{1F600} ' },
+      { type: 'text', text: 'a & b <3 ' },
+      { type: 'emoji', unicode: '\u{1F600}' },
+      { type: 'text', text: ' ' },
       { type: 'code', children: [{ type: 'text', text: '&amp;' }] },
     ]);
   });

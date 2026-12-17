@@ -1,13 +1,4 @@
-/**
- * Font Awesome names, the web's way, for the native icon font.
- *
- * The web writes icons as class strings - `fa-solid fa-gear`, `fa-regular fa-copy`,
- * `fa-brands fa-discord`, and in its shared data just `fa-crown` (badges) or `fa-trash`
- * (context-menu items, which ContextMenu prefixes with fa-solid). Those strings travel through
- * the stores and libs the app reuses, so the mobile Icon takes them as they are. FontAwesome6
- * in @expo/vector-icons ships the same FA6 Free glyphs under the same names minus `fa-`, so
- * "mapping" is parsing: pick the style and the glyph token, ignore utility classes.
- */
+/** Parse legacy Font Awesome class names used by shared data into Strafe icon aliases. */
 
 export type IconStyle = 'solid' | 'regular' | 'brand';
 

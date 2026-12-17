@@ -1,7 +1,7 @@
 {
   "name": "strafe-mobile",
   "main": "index.ts",
-  "version": "0.5.5-beta.1",
+  "version": "0.5.6-beta.1",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo/ui": "~57.0.22",
@@ -106,7 +106,9 @@
     "postinstall": "node crypto-host/build.mjs && node src/features/auth/captcha/vendor/build.mjs",
     "build:captcha": "node src/features/auth/captcha/vendor/build.mjs",
     "check:typecheck-wrapper": "node --test scripts/typecheck.test.mjs",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node scripts/check-release.mjs",
+    "icons:sync": "node scripts/sync-icons.mjs",
+    "check:icons": "node scripts/sync-icons.mjs --check"
   },
   "private": true,
   "license": "AGPL-3.0-only",

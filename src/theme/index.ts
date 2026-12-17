@@ -20,6 +20,7 @@ export interface Radii {
   lg: number;
   xl: number;
   full: number;
+  reaction: number;
 }
 
 /** Code-block syntax colours, one per CodeTokenRole (the web's --code-* tokens). */
@@ -98,9 +99,9 @@ export interface Theme {
 }
 
 const RADII: Record<CornerStyle, Radii> = {
-  sharp: { sm: 4, md: 6, lg: 8, xl: 10, full: 999 },
-  soft: { sm: 8, md: 10, lg: 14, xl: 18, full: 999 },
-  round: { sm: 12, md: 14, lg: 18, xl: 24, full: 999 },
+  sharp: { reaction: 2, sm: 4, md: 6, lg: 8, xl: 10, full: 999 },
+  soft: { reaction: 6, sm: 8, md: 10, lg: 14, xl: 18, full: 999 },
+  round: { reaction: 9999, sm: 12, md: 14, lg: 18, xl: 24, full: 999 },
 };
 
 const FONT_SCALE: Record<FontScale, number> = { sm: 0.9375, md: 1, lg: 1.0625 };
@@ -148,14 +149,14 @@ export function buildTheme(input: {
     code: dark ? CODE_DARK : CODE_LIGHT,
     colors: {
       ...base,
-      online: base.primary,
-      idle: tone('#faa81a'),
-      dnd: tone('#ed4245'),
+      online: base.statusOnline,
+      idle: base.statusIdle,
+      dnd: base.statusDnd,
       offline: tone(dark ? '#80848e' : '#9aa0a6'),
       mention: base.primary,
       mentionBackground: hexAlpha(tone('#faa81a'), dark ? 0.1 : 0.16),
       link: tone(dark ? '#5aa9f7' : '#1a6fc4'),
-      warning: tone('#f0b232'),
+      warning: base.warning,
       success: base.primary,
       overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.35)',
     },

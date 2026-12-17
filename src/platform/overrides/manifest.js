@@ -44,6 +44,7 @@ const PACKAGE_OVERRIDES = {
   // lib/latex (via lib/utils/markdown) loads KaTeX with import('katex'), which Metro resolves
   // at bundle time. The app draws math as its TeX source and never loads it; not installed.
   katex: 'src/platform/overrides/packages/katex.ts',
+  'katex/dist/katex.min.css': 'src/platform/overrides/packages/nativeStyles.ts',
 };
 
 for (const file of fs.readdirSync(__dirname).sort()) {

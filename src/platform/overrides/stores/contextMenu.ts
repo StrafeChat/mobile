@@ -46,3 +46,16 @@ export function showContextMenu(
 export function closeContextMenu(): void {
   dismissActionSheet();
 }
+
+export type { MenuAnchor, MenuSheetExtras } from '@web-original/stores/contextMenu';
+export function menuGroup(item: ContextMenuItem): number { return item.kind === 'copyId' ? 2 : item.danger ? 1 : 0; }
+export function normalizeMenu(items: ContextMenuItem[]): ContextMenuItem[] {
+  return items.map((item, i) => ({ item: item.kind === 'copyId' ? { ...item, icon: 'fa-id-card' } : item, i }))
+    .sort((a, b) => menuGroup(a.item) - menuGroup(b.item) || a.i - b.i).map(({ item }) => item);
+}
+let anchor: HTMLElement | undefined;
+export function showMenuAt(el: HTMLElement, items: ContextMenuItem[], opts?: { label?: string; sheet?: { title?: string } }): void {
+  anchor = el; presentActionSheet(normalizeMenu(items), { title: opts?.sheet?.title ?? opts?.label });
+}
+export function isMenuOpenFor(el: HTMLElement | undefined): boolean { return !!el && anchor === el && actionSheet().open; }
+export function updateMenuItems(el: HTMLElement, items: ContextMenuItem[]): void { if (isMenuOpenFor(el)) presentActionSheet(normalizeMenu(items)); }

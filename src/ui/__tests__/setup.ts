@@ -111,14 +111,13 @@ function deepMerge(a: Record<string, unknown>, b: Record<string, unknown>): Reco
   return out;
 }
 
-const webEn = require('../../../web/src/i18n/locales/en').default;
-const mobileEn = require('../../i18n/locales/en').default;
 const { bindI18nReactivity } = require('../../../web/src/i18n/t');
 bindI18nReactivity();
 void i18next.init({
   lng: 'en',
   fallbackLng: 'en',
-  resources: { en: { translation: deepMerge(webEn, mobileEn) } },
+  // Production bundles all six locales before rendering; match that in component tests.
+  resources: Object.fromEntries(['en', 'es', 'fr', 'de', 'pt-BR', 'ar'].map((lang) => [lang, { translation: deepMerge(require(`../../../web/src/i18n/locales/${lang}`).default, require(`../../i18n/locales/${lang}`).default) }])),
   interpolation: { escapeValue: false },
   initAsync: false,
   returnNull: false,

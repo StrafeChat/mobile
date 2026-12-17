@@ -193,6 +193,11 @@ export function VoiceScreen() {
         />
       </FormCard>
 
+      <ListSection title={t('settings.voice.callSounds')}>
+        <SettingToggle title={t('settings.voice.callSounds')} description={t('settings.voice.callSoundsHint')} value={s.callSounds} onValueChange={(callSounds) => update({ callSounds })} />
+        <FormCard><LiveSlider label={t('settings.voice.callSoundsVolume')} min={0} max={100} step={1} value={s.callSoundsVolume} format={(v) => `${v}%`} onCommit={(callSoundsVolume) => update({ callSoundsVolume })} /></FormCard>
+      </ListSection>
+
       <ListSection title={t('settings.voice.micTestTitle')}>
         <View style={{ padding: 16, gap: 12 }}>
           <Text variant="caption">{inCall ? t('mobile.settings.micTestInCall') : t('settings.voice.micTestHint')}</Text>

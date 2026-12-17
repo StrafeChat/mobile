@@ -103,8 +103,10 @@ export function Avatar({
   const showImage = !!uri && !failed;
   // `undefined` is "not a person"; null is a person we can't identify (index 0).
   const fallback = user !== undefined ? userDefaultAvatarSource(user) : null;
-  const dot = Math.max(8, Math.round(px * 0.3));
-  const corner = overlay ?? (status ? <PresenceDot status={status} size={dot} ringColor={ringColor ?? theme.colors.background} /> : null);
+  const dot = px * 0.15 + 5;
+  const ring = px * 0.04 + 1.75;
+  const cornerInset = px * (1 - 1 / Math.sqrt(2)) / 2 - (dot + 2 * ring) / 2;
+  const corner = overlay ?? (status ? <PresenceDot status={status} size={dot} ringWidth={ring} ringColor={ringColor ?? theme.colors.background} /> : null);
 
   return (
     <View
@@ -161,7 +163,7 @@ export function Avatar({
         )}
       </View>
       {corner ? (
-        <View pointerEvents="none" style={{ position: 'absolute', right: -2, bottom: -2 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', end: overlay ? -2 : cornerInset, bottom: overlay ? -2 : cornerInset }}>
           {corner}
         </View>
       ) : null}

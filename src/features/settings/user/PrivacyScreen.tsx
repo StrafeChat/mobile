@@ -23,6 +23,7 @@ import { ensureAccountBridgeConsent, ensureSpaceBridgeConsent, setAccountConsent
 import { openSpaceBridgeConsent } from '@web/stores/bridgeConsentDialog';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
 import { useBridgeConsent, useBridgedSpaces, useFriendIds, useNotificationPrefs, useRelationship, useSettings } from '@/data';
+import { useSolid } from '@/bridge/solid';
 import { openBridgesLearnMore } from '@/features/room/bridges/learnMore';
 import { Avatar, Button, ListSection, Text } from '@/ui';
 import { Note, SettingItem, SettingToggle } from '../components/rows';
@@ -135,6 +136,16 @@ function BridgesSection() {
 
 export function PrivacyScreen() {
   useLocale();
+  const botPMsAllowed = useSolid(() => auth.user?.block_bot_pms !== true);
+  const [botBusy, setBotBusy] = useState(false);
+  const [botError, setBotError] = useState('');
+  async function toggleBotPMs(on: boolean) {
+    if (botBusy) return;
+    setBotBusy(true); setBotError('');
+    try { const me = await patchMe({ block_bot_pms: !on }); if (auth.user) setAuthUser({ ...auth.user, ...toAuthUser(me) }); }
+    catch (err) { setBotError(translateCaughtApiError(err, t).join(' ')); }
+    finally { setBotBusy(false); }
+  }
   const blocked = useFriendIds('blocked');
   const prefs = useNotificationPrefs();
   const settings = useSettings();
@@ -199,6 +210,9 @@ export function PrivacyScreen() {
         />
       </ListSection>
 
+      <ListSection title={t('privacy.botPMs.title')} footer={t('privacy.botPMs.note')}>
+        <SettingToggle icon="robot" title={t('privacy.botPMs.allow')} description={botPMsAllowed ? t('privacy.botPMs.allowOn') : t('privacy.botPMs.allowOff')} value={botPMsAllowed} busy={botBusy} error={botError} onValueChange={(on) => void toggleBotPMs(on)} testID="bot-pms-allowed" />
+      </ListSection>
       <BridgesSection />
 
       <ListSection title={t('friends.sections.blocked', { count: blocked.length })}>

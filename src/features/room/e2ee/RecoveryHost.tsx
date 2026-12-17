@@ -34,6 +34,8 @@ import {
 import { confirmDialogState } from '@web/stores/confirmDialog';
 import { formatRecoveryCode, isWellFormedRecoveryCode } from '@web/lib/e2ee/recoveryCode';
 import { t } from '@web/i18n/t';
+import { checkPassphrase, MIN_PASSPHRASE_LENGTH } from '@web/lib/e2ee/passphrase';
+import { auth } from '@web/stores/auth';
 import { useSolid } from '@/bridge/solid';
 import { keyBackupActivity } from '@/platform/overrides/e2ee/backupActivity';
 import { useTheme } from '@/theme';
@@ -285,6 +287,8 @@ function titleFor(kind: RecoveryPromptKind): { title: string; description: strin
   switch (kind) {
     case 'showCode':
       return { title: t('recovery.createTitle'), description: t('recovery.createBody') };
+    case 'choosePassphrase':
+    case 'setupIntro': return { title: t('recovery.setup.passphraseTitle'), description: '' };
     case 'enterCode':
       return { title: t('recovery.restoreTitle'), description: t('recovery.restoreBody') };
     default:
@@ -292,10 +296,46 @@ function titleFor(kind: RecoveryPromptKind): { title: string; description: strin
   }
 }
 
+function SetupPassphraseView({ choice }: { choice: boolean }) {
+  const [choosing, setChoosing] = useState(!choice);
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const problem = checkPassphrase(first, [auth.user?.username ?? '', auth.user?.display_name ?? '']);
+  const complete = !problem && first === second;
+  const submit = (secret: string) => { Keyboard.dismiss(); submitRecoveryPrompt(secret); };
+  return <View style={{ gap: 14 }}>
+    {choice ? <><Text weight="semibold">{t('recovery.setup.welcomeTitle')}</Text><Text>{t('recovery.setup.backupBody')}</Text><Text tone="muted">{t('recovery.setup.backupLocked')}</Text></> : null}
+    {!choosing ? <>
+      <Button fullWidth title={t('recovery.setup.choicePassphrase')} onPress={() => setChoosing(true)} />
+      <Button fullWidth variant="secondary" title={t('recovery.setup.choiceCode')} onPress={() => submit('')} />
+    </> : <>
+      <Text>{t('recovery.passphraseHint', { min: MIN_PASSPHRASE_LENGTH })}</Text>
+      <Input label={t('recovery.passphrase')} value={first} onChangeText={setFirst} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" />
+      <Input label={t('recovery.passphraseConfirm')} value={second} onChangeText={setSecond} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" error={second && first !== second ? t('recovery.passphraseMismatch') : undefined} />
+      {first && problem ? <Text tone="danger">{t(`recovery.passphraseProblem.${problem}`, { min: MIN_PASSPHRASE_LENGTH })}</Text> : null}
+      <Text variant="caption">{t('recovery.passphraseWarning')}</Text>
+      <Button fullWidth title={t('recovery.savePassphrase')} disabled={!complete} onPress={() => submit(first)} />
+      {choice ? <Button variant="ghost" title={t('recovery.setup.choiceCode')} onPress={() => submit('')} /> : null}
+    </>}
+    <Button variant="ghost" title={t('recovery.later')} onPress={closingKeyboard(() => cancelRecoveryPrompt('dismissed'))} />
+  </View>;
+}
+function EnterSecretView({ error, initialValue, onSubmitted }: { error: string | null; initialValue: string; onSubmitted: (code: string) => void }) {
+  const [codeOnly, setCodeOnly] = useState(false);
+  const [secret, setSecret] = useState('');
+  if (codeOnly) return <><EnterCodeView error={error} initialValue={initialValue} onSubmitted={onSubmitted} /><Button variant="ghost" title={t('recovery.usePassphraseInstead')} onPress={() => setCodeOnly(false)} /></>;
+  return <View style={{ gap: 14 }}>
+    <Input label={t('recovery.passphrase')} value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" error={error ?? undefined} />
+    <Button fullWidth title={t('recovery.unlock')} disabled={!secret} onPress={() => { Keyboard.dismiss(); onSubmitted(''); submitRecoveryPrompt(JSON.stringify({ kind: 'passphrase', secret })); }} />
+    <Button variant="outline" title={t('recovery.useCodeInstead')} onPress={() => setCodeOnly(true)} />
+    <Button variant="ghost" title={t('recovery.later')} onPress={closingKeyboard(() => cancelRecoveryPrompt('dismissed'))} />
+  </View>;
+}
+
 export function RecoveryHost() {
   const prompt = useSolid(() => {
     const p = recoveryPrompt.pending;
-    return p ? { kind: p.kind, code: p.code ?? '' } : null;
+    return p ? { kind: p.kind, code: p.code ?? '', withPassphrase: p.withPassphrase } : null;
   });
   const lastError = useSolid(() => recoveryPrompt.lastSubmitError);
   const storeError = useSolid(() => !!recoveryPrompt.e2eeStoreError || !!recoveryPrompt.e2eeEnvironmentError);
@@ -311,8 +351,8 @@ export function RecoveryHost() {
    * at that moment, so a later count means the operation it started has ended.
    */
   const [busy, setBusy] = useState<{ kind: RecoveryPromptKind; settled: number } | null>(null);
-  const shown = useRef<{ kind: RecoveryPromptKind; code: string } | null>(null);
-  if (prompt) shown.current = { kind: prompt.kind, code: prompt.code };
+  const shown = useRef<{ kind: RecoveryPromptKind; code: string; withPassphrase?: boolean } | null>(null);
+  if (prompt) shown.current = { kind: prompt.kind, code: prompt.code, withPassphrase: prompt.withPassphrase };
   /** The recovery code last submitted - offered back if the flow re-asks after a wrong code. */
   const lastCode = useRef('');
 
@@ -387,6 +427,10 @@ export function RecoveryHost() {
           </View>
         ) : view?.kind === 'showCode' ? (
           <ShowCodeView key={view.code} code={view.code} />
+        ) : view?.kind === 'setupIntro' || view?.kind === 'choosePassphrase' ? (
+          <SetupPassphraseView choice={view.kind === 'setupIntro'} />
+        ) : view?.kind === 'enterCode' && view.withPassphrase ? (
+          <EnterSecretView error={lastError} initialValue={lastError ? lastCode.current : ''} onSubmitted={() => begin('enterCode')} />
         ) : view?.kind === 'enterCode' ? (
           <EnterCodeView
             error={lastError}

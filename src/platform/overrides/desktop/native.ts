@@ -261,3 +261,12 @@ export async function ssoLoopbackWait(_port: number): Promise<null> {
 }
 
 export async function ssoLoopbackCancel(_port: number): Promise<void> {}
+
+// Desktop-only capture APIs: phones use the operating system's native share picker.
+export type { PortalInfo, PortalMode } from '@web-original/desktop/electronBridge';
+export const screenSharePortal = async () => null;
+export const nativeCaptureSources = async () => [];
+export const nativeCaptureStart = async (_id: string, _fps: number, _height: number): Promise<void> => { throw new Error('native_capture_unsupported'); };
+export const nativeCaptureStop = async (): Promise<void> => undefined;
+export const onNativeCaptureEnded = async (_handler: () => void) => () => undefined;
+export const prepareScreenSharePortal = async (_mode: import('@web-original/desktop/electronBridge').PortalMode): Promise<void> => undefined;

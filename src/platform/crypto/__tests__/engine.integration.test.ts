@@ -20,6 +20,7 @@ import {
   EncryptionAlgorithm,
   EncryptionSettings,
   getVersions,
+  hostHandleOf,
   LocalTrust,
   MegolmDecryptionError,
   OlmMachine,
@@ -396,6 +397,35 @@ test('devices: synchronous snapshot reads, local trust, Olm to-device encryption
   expect(raw.type).toBe('chat.strafe.call_key');
   expect(raw.content).toEqual({ room: ROOM, key_index: 3, key: 'a2V5' });
   expect(ev.encryptionInfo.sender.toString()).toBe(ALICE);
+});
+
+test('native identity replacement keeps room keys inside the host and consumes its transfer once', async () => {
+  const source = hostHandleOf(alice);
+  const transfer = await cryptoHost.call('machine.exportReplacement', { handle: source.handle }, { generation: source.generation });
+  expect(Object.keys(transfer)).toEqual(['session']);
+  const fresh = await OlmMachine.initialize(new UserId(ALICE), new DeviceId('1099'), 'replacement-test', 'replacement-pass');
+  try {
+    const target = hostHandleOf(fresh);
+    const imported = await cryptoHost.call('machine.importReplacement', { handle: target.handle, session: transfer.session }, { generation: target.generation });
+    expect(imported.imported).toBeGreaterThan(0);
+    const decrypted = await fresh.decryptRoomEvent(roomEvent(firstCiphertext, ALICE, 'replacement'), new RoomId(ROOM), untrusted());
+    expect(JSON.parse(decrypted.event).content.body).toBe('hello 0');
+    await expect(cryptoHost.call('machine.importReplacement', { handle: target.handle, session: transfer.session }, { generation: target.generation })).rejects.toThrow('expired');
+  } finally { fresh.close(); }
+});
+
+test('native backup host opens code and passphrase copies of the same key, rejects a wrong phrase and rewraps it', async () => {
+  const prepared = await cryptoHost.call('backup.prepare', { passphrase: 'a long original backup passphrase' });
+  expect(prepared.passphrase).toBeDefined();
+  const request = { wrapped: prepared.wrapped, salt: prepared.salt, publicKey: prepared.publicKey, passphrase: prepared.passphrase };
+  for (const secret of [{ kind: 'code' as const, code: prepared.code }, { kind: 'passphrase' as const, code: 'a long original backup passphrase' }]) {
+    const opened = await cryptoHost.call('backup.restoreOpen', { ...request, ...secret });
+    await cryptoHost.call('backup.restoreClose', { session: opened.session });
+  }
+  await expect(cryptoHost.call('backup.restoreOpen', { ...request, kind: 'passphrase', code: 'the wrong backup passphrase' })).rejects.toThrow();
+  const changed = await cryptoHost.call('backup.wrapPassphrase', { ...request, code: prepared.code, next: 'a different long backup passphrase' });
+  const opened = await cryptoHost.call('backup.restoreOpen', { ...request, passphrase: changed, kind: 'passphrase', code: 'a different long backup passphrase' });
+  await cryptoHost.call('backup.restoreClose', { session: opened.session });
 });
 
 test('key backup: prepare in the host, upload, wrong code refused, restore on a new device', async () => {

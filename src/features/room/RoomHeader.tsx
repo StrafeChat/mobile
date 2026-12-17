@@ -131,6 +131,7 @@ export function RoomHeader({ info, mode, onBack, onOpenInfo }: RoomHeaderProps) 
           <Icon name="lock" size={10} tone="primary" />
         </View>
       ) : null}
+      {info.kind === 'pm' && info.bot && !info.e2ee ? <Icon name="lock-open" size={16} tone="warning" accessibilityLabel={t('room.notEncrypted')} /> : null}
       {info.muted ? <Icon name="bell-slash" size={11} tone="muted" accessibilityLabel={t('room.notify.muted')} /> : null}
       {/* What the room is bridged with (a room is never bridged silently); not on threads. */}
       {info.spaceId && info.kind !== 'thread' ? <BridgeHeaderBadge spaceId={info.spaceId} roomId={info.id} wide={wide} /> : null}

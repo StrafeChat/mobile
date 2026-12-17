@@ -35,6 +35,9 @@ import {
   getBackupRecovery,
   getBackupVersion,
   putBackupKeys,
+  removeBackupPassphrase,
+  setBackupPassphrase,
+  type BackupPassphraseCopy,
   type BackupRecoveryResponse,
   type BackupVersionResponse,
 } from '@web/api/devices';
@@ -52,6 +55,11 @@ export class RecoveryCodeMismatchError extends Error {
     super('recovery code does not match this backup');
     this.name = 'RecoveryCodeMismatchError';
   }
+}
+
+export interface BackupSecret { kind: 'code' | 'passphrase'; secret: string; }
+export class NoPassphraseError extends Error {
+  constructor() { super('this backup has no passphrase'); this.name = 'NoPassphraseError'; }
 }
 
 /** The account has no backup to restore from. */
@@ -219,6 +227,7 @@ export interface BackupStatus {
    * that it is on. Surfaced rather than hidden so the UI can offer the fix.
    */
   outOfSync: boolean;
+  hasPassphrase: boolean;
 }
 
 /** What to show in settings: whether a backup exists and how far behind it is. */
@@ -234,6 +243,7 @@ export async function getBackupStatus(userId: string): Promise<BackupStatus> {
     pending,
     untrusted: info.exists && !!info.version && pinnedBackup(userId)?.publicKey !== info.auth_data?.public_key,
     outOfSync: info.exists && pending === 0 && (info.count ?? 0) < counts.total,
+    hasPassphrase: info.exists && info.has_passphrase === true,
   };
 }
 
@@ -246,6 +256,7 @@ export interface PreparedKeyBackup {
   publicKey: string;
   wrapped: string;
   salt: string;
+  passphrase?: BackupPassphraseCopy;
 }
 
 /**
@@ -257,9 +268,9 @@ export interface PreparedKeyBackup {
  * A new device can restore your message history", and which had already replaced whatever
  * backup they had before. Now backing out of the dialog leaves the account exactly as it was.
  */
-export async function prepareKeyBackup(): Promise<PreparedKeyBackup> {
+export async function prepareKeyBackup(passphrase?: string): Promise<PreparedKeyBackup> {
   // Generated, wrapped and released inside the crypto host; see the module comment.
-  return cryptoHost.call('backup.prepare', {}).catch(rethrowBackupError);
+  return cryptoHost.call('backup.prepare', passphrase ? { passphrase } : {}).catch(rethrowBackupError);
 }
 
 /**
@@ -279,6 +290,7 @@ export async function commitKeyBackup(userId: string, prepared: PreparedKeyBacku
     auth_data: { public_key: prepared.publicKey },
     wrapped_private_key: prepared.wrapped,
     salt: prepared.salt,
+    ...(prepared.passphrase ? { passphrase: prepared.passphrase } : {}),
     password,
   });
   // This device made it: the one proof that needs no code.
@@ -395,20 +407,24 @@ function isRecoverable(info: BackupRecoveryResponse): info is RecoverableVersion
  *
  * Returns how many sessions were new to this device.
  */
-export function restoreKeyBackup(userId: string, code: string): Promise<number> {
+export function restoreKeyBackup(userId: string, code: string | BackupSecret): Promise<number> {
   return trackKeyBackupOperation('restore', () => runRestore(userId, code));
 }
 
-async function runRestore(userId: string, code: string): Promise<number> {
+async function runRestore(userId: string, code: string | BackupSecret): Promise<number> {
   const info = await getBackupRecovery();
   if (!isRecoverable(info)) throw new NoBackupError();
 
-  const session = await openWithCode(info, code);
+  const secret: BackupSecret = typeof code === 'string' ? { kind: 'code', secret: code } : code;
+  const session = await openWithSecret(info, secret);
   if (session !== null) return importReleasing(userId, info, session, true);
 
   const previous = await retainedPreviousRecovery(info.version);
-  const previousSession = previous && (await openWithCode(previous, code));
-  if (!previous || previousSession === null) throw new RecoveryCodeMismatchError();
+  const previousSession = previous && (await openWithSecret(previous, secret));
+  if (!previous || previousSession === null) {
+    if (secret.kind === 'passphrase' && !info.passphrase && !previous?.passphrase) throw new NoPassphraseError();
+    throw new RecoveryCodeMismatchError();
+  }
   console.info('[e2ee] the recovery code opens the retained previous backup version, not the current one; restoring from it');
   return importReleasing(userId, previous, previousSession, false);
 }
@@ -422,12 +438,15 @@ async function runRestore(userId: string, code: string): Promise<number> {
  * a mismatch from importFromBackup, never trying the previous version, and so does this
  * (the host's BackupKeyMismatchError). E2eeUnavailableError passes through, as on the web.
  */
-async function openWithCode(info: RecoverableVersion, code: string): Promise<number | null> {
+async function openWithSecret(info: RecoverableVersion, secret: BackupSecret): Promise<number | null> {
+  if (secret.kind === 'passphrase' && !info.passphrase) return null;
   try {
     const { session } = await cryptoHost.call('backup.restoreOpen', {
       wrapped: info.wrapped_private_key,
       salt: info.salt,
-      code,
+      code: secret.secret,
+      kind: secret.kind,
+      passphrase: info.passphrase,
       publicKey: info.auth_data.public_key,
     });
     return session;
@@ -543,6 +562,30 @@ function rethrowBackupError(e: unknown): never {
  * Immediate, unlike a replacement: there is no code left that could ever open it. Needs the
  * account password again (see createBackupVersion).
  */
+export async function verifyBackupSecret(secret: BackupSecret): Promise<boolean> {
+  const info = await getBackupRecovery();
+  if (!isRecoverable(info)) throw new NoBackupError();
+  const session = await openWithSecret(info, secret);
+  if (session === null) return false;
+  await cryptoHost.call('backup.restoreClose', { session });
+  return true;
+}
+export async function setKeyBackupPassphrase(unlock: BackupSecret, newPassphrase: string, password: string): Promise<void> {
+  const info = await getBackupRecovery();
+  if (!isRecoverable(info)) throw new NoBackupError();
+  if (unlock.kind === 'passphrase' && !info.passphrase) throw new NoPassphraseError();
+  const copy = await cryptoHost.call('backup.wrapPassphrase', {
+    wrapped: info.wrapped_private_key, salt: info.salt, publicKey: info.auth_data.public_key,
+    code: unlock.secret, kind: unlock.kind, passphrase: info.passphrase, next: newPassphrase,
+  }).catch(rethrowBackupError);
+  await setBackupPassphrase(info.version, copy, password);
+}
+export async function removeKeyBackupPassphrase(password: string): Promise<void> {
+  const info = await getBackupVersion();
+  if (!info.exists || !info.version) throw new NoBackupError();
+  await removeBackupPassphrase(info.version, password);
+}
+
 export async function resetKeyBackup(password: string): Promise<void> {
   const info = await getBackupVersion();
   if (!info.exists || !info.version) return;

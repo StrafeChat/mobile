@@ -1,3 +1,5 @@
+import { unwrapWithPassphrase, wrapWithPassphrase } from '../../web/src/lib/e2ee/passphrase';
+import type { BackupPassphraseCopy } from '../../web/src/api/devices';
 /**
  * The key-backup flows that need the backup's private key, run entirely inside the page.
  *
@@ -53,25 +55,49 @@ interface RestoreSession {
 export class BackupFlows {
   private sessions = new Map<number, RestoreSession>();
   private nextSession = 1;
+  private replacements = new Map<number, { keys: string; expiry: ReturnType<typeof setTimeout> }>();
 
   constructor(private readonly sdk: Sdk) {}
 
-  async prepare(): Promise<{ code: string; publicKey: string; wrapped: string; salt: string }> {
+  /** Plaintext room keys remain in the host while a device identity is replaced. */
+  async exportReplacement(machine: SdkOlmMachine): Promise<{ session: number }> {
+    const keys = await machine.exportRoomKeys(() => true);
+    const session = this.nextSession++;
+    this.replacements.set(session, { keys, expiry: setTimeout(() => this.closeReplacement(session), SESSION_TTL_MS) });
+    return { session };
+  }
+
+  async importReplacement(machine: SdkOlmMachine, session: number): Promise<{ imported: number }> {
+    const entry = this.replacements.get(session);
+    if (!entry) throw new NamedError('CryptoHostSessionExpired', 'identity replacement expired');
+    try {
+      const result = await machine.importExportedRoomKeys(entry.keys, () => undefined);
+      try { return { imported: Number(result.importedCount) }; } finally { safeFree(result); }
+    } finally { this.closeReplacement(session); }
+  }
+
+  closeReplacement(session: number): void {
+    const entry = this.replacements.get(session);
+    if (entry) clearTimeout(entry.expiry);
+    this.replacements.delete(session);
+  }
+
+  async prepare(passphrase?: string): Promise<{ code: string; publicKey: string; wrapped: string; salt: string; passphrase?: BackupPassphraseCopy }> {
     const key = this.sdk.BackupDecryptionKey.createRandomKey();
     try {
       const publicKey = publicKeyOf(key);
       const code = await generateRecoveryCode();
       const { wrapped, salt } = await wrapBackupKey(key.toBase64(), code);
-      return { code, publicKey, wrapped, salt };
+      return { code, publicKey, wrapped, salt, ...(passphrase ? { passphrase: await wrapWithPassphrase(key.toBase64(), passphrase) } : {}) };
     } finally {
       key.free();
     }
   }
 
-  async open(p: { wrapped: string; salt: string; code: string; publicKey: string }): Promise<{ session: number }> {
+  async open(p: { wrapped: string; salt: string; code: string; publicKey: string; kind?: 'code' | 'passphrase'; passphrase?: BackupPassphraseCopy | null }): Promise<{ session: number }> {
     let key: SdkBackupDecryptionKey;
     try {
-      key = this.sdk.BackupDecryptionKey.fromBase64(await unwrapBackupKey(p.wrapped, p.salt, p.code));
+      key = this.sdk.BackupDecryptionKey.fromBase64(p.kind === 'passphrase' ? await unwrapWithPassphrase(p.passphrase!, p.code) : await unwrapBackupKey(p.wrapped, p.salt, p.code));
     } catch (e) {
       // No WebCrypto is not a wrong code and must not be reported as one.
       if (e instanceof Error && e.name === 'E2eeUnavailableError') throw e;
@@ -90,6 +116,12 @@ export class BackupFlows {
       expiry: setTimeout(() => this.close(session), SESSION_TTL_MS),
     });
     return { session };
+  }
+
+  async wrapPassphrase(p: Parameters<BackupFlows['open']>[0] & { next: string }): Promise<BackupPassphraseCopy> {
+    const { session } = await this.open(p);
+    try { return await wrapWithPassphrase(this.get(session).key.toBase64(), p.next); }
+    finally { this.close(session); }
   }
 
   addPage(sessionId: number, rooms: WireBackupRooms): { total: number; failed: number } {
@@ -159,6 +191,7 @@ export class BackupFlows {
   }
 
   closeAll(): void {
+    for (const id of this.replacements.keys()) this.closeReplacement(id);
     for (const id of [...this.sessions.keys()]) this.close(id);
   }
 

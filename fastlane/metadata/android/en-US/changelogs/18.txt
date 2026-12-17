@@ -1,0 +1,1 @@
+Smoother room timelines and single-line composer placeholders. Updated Strafe icons, larger menu glyphs, shaped presence indicators and appearance-aware reactions. Redesigned full profiles with separate mutual spaces and friends, richer 8,000-character bios and compact invites. Bot PM privacy controls, shared voice improvements and passphrase key recovery.

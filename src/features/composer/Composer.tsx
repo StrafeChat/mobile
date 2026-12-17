@@ -555,6 +555,7 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
                     <Icon name="lock" size={11} tone="muted" />
                   </View>
                 ) : null}
+                <View style={{ flex: 1, minWidth: 0 }}>
                 <TextInput
                   ref={inputRef}
                   value={text}
@@ -565,7 +566,7 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
                     panel.onInputFocus();
                   }}
                   onBlur={() => setFocused(false)}
-                  placeholder={placeholder}
+                  placeholder=""
                   placeholderTextColor={theme.colors.mutedForeground}
                   selectionColor={theme.colors.primary}
                   cursorColor={theme.colors.primary}
@@ -578,7 +579,6 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
                   accessibilityLabel={placeholder}
                   testID="composer-input"
                   style={{
-                    flex: 1,
                     minHeight: 44,
                     maxHeight: MAX_INPUT_HEIGHT,
                     paddingHorizontal: 12,
@@ -588,6 +588,10 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
                     fontSize: theme.font(15),
                   }}
                 />
+                {!text ? <View pointerEvents="none" accessible={false} style={{ position: 'absolute', left: 12, right: 12, top: 0, height: 44, justifyContent: 'center' }}>
+                  <Text testID="composer-placeholder" numberOfLines={1} ellipsizeMode="tail" tone="muted" style={{ fontSize: theme.font(15) }}>{placeholder}</Text>
+                </View> : null}
+                </View>
                 {slowmodeLeft > 0 && !editing ? (
                   <View
                     accessible

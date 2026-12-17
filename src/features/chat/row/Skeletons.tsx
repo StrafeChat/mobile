@@ -2,7 +2,7 @@
  * Placeholder rows (the web's MessageSkeleton): the same fixed script of sender groups - one
  * liners, paragraphs, an image, a reply, reaction pills - laid out with the real rows' metrics,
  * so bars sit where the messages that replace them will. The whole-room skeleton draws the
- * script twice anchored to the bottom; a history edge draws four groups past the loaded window.
+ * script twice anchored to the bottom for the initial load.
  */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';

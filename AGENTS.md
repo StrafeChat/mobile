@@ -72,7 +72,9 @@ web/                     the web client (submodule, pinned) - do not edit from h
   `confirmDialog` store, rendered by the app's host.
 - Theme only through `useTheme()` - every colour, radius and font size. No hex literals in
   components (except pure black scrims/shadows). Respect `theme.reduceMotion`.
-- Icons: `@expo/vector-icons` FontAwesome6 (the web uses Font Awesome; keep the same glyph).
+- Icons: `Icon` renders the pinned web Strafe Solid SVG pack. Run `npm run icons:sync` after
+  a web icon update; `npm run check:icons` verifies parity. Legacy Font Awesome names are
+  accepted through the shared aliases and native compatibility aliases in `src/ui/Icon.tsx`.
 - Avatars: a person's (bots and deleted accounts included) passes `user` to `Avatar` (the row,
   `{ userId, originId }` or the id; `UserAvatar` does it from `userId`), and without a picture,
   or when it fails to load, shows their default avatar: the web's eight images, bundled from

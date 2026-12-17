@@ -177,7 +177,9 @@ async function type(text: string) {
 describe('Composer', () => {
   test('autocomplete inserts @username, and send serializes it to the wire', async () => {
     await render(<Composer roomId="r" spaceId={null} />);
-    expect(input().props.placeholder).toBe('Message @Alice');
+    expect(input().props.placeholder).toBe('');
+    expect(screen.getByTestId('composer-placeholder').props.numberOfLines).toBe(1);
+    expect(input().props.accessibilityLabel).toBe('Message @Alice');
     await type('hi @al');
     await fireEvent.press(screen.getByTestId('completion-user:1'));
     expect(input().props.value).toBe('hi @alice ');

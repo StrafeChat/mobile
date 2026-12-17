@@ -414,6 +414,10 @@ export function createHostServer(opts: HostServerOptions): HostServer {
     }
   });
 
+  on('machine.exportReplacement', ({ handle }) => backup.exportReplacement(machineOf(handle)));
+  on('machine.importReplacement', ({ handle, session }) => backup.importReplacement(machineOf(handle), session));
+  on('machine.closeReplacement', async ({ session }) => { backup.closeReplacement(session); return null; });
+
   on('machine.importExportedRoomKeys', async ({ handle, exported }, progress) => {
     const result = await machineOf(handle).importExportedRoomKeys(exported, (done, total) => progress(Number(done), Number(total)));
     return snapImport(result);
@@ -451,7 +455,8 @@ export function createHostServer(opts: HostServerOptions): HostServer {
 
   // ---- backup.* -------------------------------------------------------------------------------
 
-  on('backup.prepare', () => backup.prepare());
+  on('backup.prepare', (p) => backup.prepare(p.passphrase));
+  on('backup.wrapPassphrase', (p) => backup.wrapPassphrase(p));
   on('backup.restoreOpen', (p) => backup.open(p));
   on('backup.restoreAddPage', async ({ session, rooms }) => backup.addPage(session, rooms));
   on('backup.restoreImport', ({ handle, session, version }, progress) => backup.importInto(machineOf(handle), session, version, progress));

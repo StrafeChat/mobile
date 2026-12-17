@@ -147,6 +147,7 @@ export interface SdkOlmMachine extends WasmObject {
   enableBackupV1(publicKey: string, version: string): Promise<void>;
   backupRoomKeys(): Promise<SdkRequest | undefined>;
   roomKeyCounts(): Promise<WasmObject & { total: number; backedUp: number }>;
+  exportRoomKeys(predicate: (session: unknown) => boolean): Promise<string>;
   importExportedRoomKeys(exported: string, progress: (progress: bigint, total: bigint) => void): Promise<SdkImportResult>;
   importBackedUpRoomKeys(
     keys: Map<SdkRoomId, Map<string, unknown>>,

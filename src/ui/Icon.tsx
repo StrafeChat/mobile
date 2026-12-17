@@ -10,9 +10,11 @@
  * system text size is opt-in (`scaleWithText`): an icon inside a fixed-size button must not
  * outgrow it, an icon inline with a sentence should grow with it.
  */
-import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import { SvgXml } from 'react-native-svg';
+import { ICON_ALIASES } from '@web/icons/catalog';
+import { NATIVE_ICONS } from './nativeIcons';
 import { useEffect, type ReactNode } from 'react';
-import type { StyleProp, TextStyle } from 'react-native';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useTheme } from '@/theme';
 import { parseIcon, type IconStyle } from './icons';
@@ -37,14 +39,12 @@ export interface IconProps {
   testID?: string;
 }
 
-const FALLBACK_GLYPH = 'circle-question';
-let glyphs: Record<string, number> | null = null;
-
-/** Whether FA6 Free has this glyph (after parsing and aliasing). */
+const FALLBACK_GLYPH = 'question';
+const MOBILE_ALIASES: Readonly<Record<string, string>> = {"arrow-down-up-across-line": "arrows-left-right", "bluetooth": "plugs", "calendar": "calendar-dots", "camera-rotate": "camera", "certificate": "medal", "circle-user": "user", "cloud-arrow-down": "download", "file-arrow-down": "download", "hand-pointer": "hand", "images": "image", "mobile-screen": "device-mobile", "share-nodes": "share", "stopwatch": "clock", "tower-cell": "cell-signal-full", "wave-square": "heartbeat", "delete-left": "eraser", "microphone-lines": "microphone", "phone-volume": "phone", "tower-broadcast": "cell-signal-full"};
+const glyphName = (name: string) => MOBILE_ALIASES[name] ?? ICON_ALIASES[name] ?? name;
+/** Whether the shared Strafe Solid pack has this glyph. */
 export function hasIcon(spec: string): boolean {
-  glyphs ??= (FontAwesome6.getRawGlyphMap?.() as Record<string, number> | undefined) ?? null;
-  if (!glyphs) return true;
-  return parseIcon(spec).name in glyphs;
+  return !!NATIVE_ICONS[glyphName(parseIcon(spec).name)];
 }
 
 export function Icon({
@@ -62,9 +62,9 @@ export function Icon({
   const theme = useTheme();
   const parsed = parseIcon(name);
   const known = hasIcon(parsed.name);
-  if (!known && __DEV__) console.warn(`[ui/Icon] unknown Font Awesome glyph "${name}"`);
-  const glyph = known ? parsed.name : FALLBACK_GLYPH;
-  const st = iconStyle ?? parsed.style;
+  if (!known && __DEV__) console.warn(`[ui/Icon] unknown Strafe Solid glyph "${name}"`);
+  const glyph = known ? glyphName(parsed.name) : FALLBACK_GLYPH;
+  void iconStyle; // Native and web controls share the same solid artwork.
   const fill = color ?? toneColor(theme, tone) ?? theme.colors.foreground;
   const px = theme.font(size);
   const a11y = accessibilityLabel
@@ -72,15 +72,12 @@ export function Icon({
     : { accessible: false, importantForAccessibility: 'no' as const, accessibilityElementsHidden: true };
 
   const icon = (
-    <FontAwesome6
-      name={glyph}
-      size={px}
+    <SvgXml
+      xml={NATIVE_ICONS[glyph]}
+      width={px}
+      height={px}
       color={fill}
-      solid={st === 'solid'}
-      brand={st === 'brand'}
-      allowFontScaling={scaleWithText}
-      maxFontSizeMultiplier={scaleWithText ? 1.6 : undefined}
-      style={style}
+      style={style as StyleProp<ViewStyle>}
       testID={testID}
       {...a11y}
     />

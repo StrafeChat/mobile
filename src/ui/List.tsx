@@ -151,7 +151,7 @@ export function ListRow({
         <View>{leading}</View>
       ) : icon ? (
         <View style={{ width: 24, alignItems: 'center' }}>
-          <Icon name={icon} size={17} color={iconColor ?? (destructive ? c.destructive : c.mutedForeground)} />
+          <Icon name={icon} size={22} color={iconColor ?? (destructive ? c.destructive : c.mutedForeground)} />
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
