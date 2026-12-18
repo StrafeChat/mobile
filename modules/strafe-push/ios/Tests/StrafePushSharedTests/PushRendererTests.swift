@@ -127,9 +127,9 @@ final class PushRendererTests: XCTestCase {
 
   func testReadAndCallEndRemove() {
     let read = Fixtures.payload(#"{"v":1,"t":"read","uid":"100","rid":"5","rt":3,"mid":"9"}"#)
-    XCTAssertEqual(PushRenderer.action(for: read, slot: "acct1", config: Fixtures.config()), .remove(threadIdentifier: "strafe:acct1:room:5"))
+    XCTAssertEqual(PushRenderer.action(for: read, slot: "acct1", config: Fixtures.config()), .remove(threadIdentifier: "strafe:acct1:room:5", readThrough: "9"))
     // Removing needs no strings, so it works before the app has stored a config.
-    XCTAssertEqual(PushRenderer.action(for: read, slot: "acct1", config: nil), .remove(threadIdentifier: "strafe:acct1:room:5"))
+    XCTAssertEqual(PushRenderer.action(for: read, slot: "acct1", config: nil), .remove(threadIdentifier: "strafe:acct1:room:5", readThrough: "9"))
     let end = Fixtures.payload(#"{"v":1,"t":"call_end","uid":"100","rid":"5","rt":1}"#)
     XCTAssertEqual(PushRenderer.action(for: end, slot: "acct1", config: Fixtures.config()), .remove(threadIdentifier: "strafe:acct1:call:5"))
   }

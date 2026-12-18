@@ -49,9 +49,9 @@ final class NotificationService: UNNotificationServiceExtension {
     case .success(.nothing):
       deliver(Self.emptyContent(original))
 
-    case .success(.remove(threadIdentifier: let thread)):
+    case .success(.remove(threadIdentifier: let thread, readThrough: let cursor)):
       // Read sync and call_end normally come as silent pushes to the app; handle them here too.
-      DeliveredPushNotifications.remove(matching: { $0 == thread }) { _, _ in
+      DeliveredPushNotifications.remove(matching: { $0 == thread }, readThrough: cursor) { _, _ in
         self.deliver(Self.emptyContent(original))
       }
 

@@ -26,14 +26,14 @@ public final class StrafePushAppDelegateSubscriber: ExpoAppDelegateSubscriber {
     let updateBadge = application.applicationState != .active
 
     DispatchQueue.global(qos: .userInitiated).async {
-      guard case .success(.remove(threadIdentifier: let thread)) = PushProcessor.process(
+      guard case .success(.remove(threadIdentifier: let thread, readThrough: let cursor)) = PushProcessor.process(
         push,
         config: PushDisplayConfigStore.load()
       ) else {
         completionHandler(.noData)
         return
       }
-      DeliveredPushNotifications.remove(matching: { $0 == thread }) { removed, remainingRooms in
+      DeliveredPushNotifications.remove(matching: { $0 == thread }, readThrough: cursor) { removed, remainingRooms in
         guard removed > 0 else {
           completionHandler(.noData)
           return

@@ -7,7 +7,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'regional-*']
   pull_request:
 
 concurrency:

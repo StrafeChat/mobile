@@ -30,7 +30,7 @@ final class PushProcessorTests: XCTestCase {
 
   func testReadSyncDecidesARemoval() throws {
     let push = try XCTUnwrap(EncryptedPush(userInfo: userInfo(#"{"v":1,"t":"read","uid":"100","rid":"5","rt":1,"mid":"9"}"#)))
-    XCTAssertEqual(try PushProcessor.decide(push, keys: keys, config: nil).get(), .remove(threadIdentifier: "strafe:acct1:room:5"))
+    XCTAssertEqual(try PushProcessor.decide(push, keys: keys, config: nil).get(), .remove(threadIdentifier: "strafe:acct1:room:5", readThrough: "9"))
   }
 
   func testFailuresFallBackToTheGatewayText() throws {
