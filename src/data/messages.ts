@@ -43,6 +43,7 @@ import { snapshot, useSolid } from '@/bridge/solid';
 import { deepEqual, sameArray, useDerived } from './derived';
 import { useSolidScope } from './scope';
 import { buildMessageList, stableRowKeys, type MessageListModel } from './messageListModel';
+import { shownBlockedRuns } from './blockedRuns';
 import { findSpaceRoom, spaceIdOfRoom } from './rooms';
 import { isSnowflakeId } from './constants';
 
@@ -252,6 +253,7 @@ export function useMessageList(roomId: string, entry: EntrySnapshot, opts: { inv
         rowKeys: stableRowKeys(roomId, mapped, currentUserId),
         currentUserId,
         isBlocked: (id) => blocked.has(id),
+        shownBlockedRuns: shownBlockedRuns(roomId),
         lastReadMessageId: entry.lastReadMessageId,
         maxMessageIdWhenEntered: entry.maxMessageIdWhenEntered,
         // Until the session has hydrated the entry cursor is null, which reads as "everything

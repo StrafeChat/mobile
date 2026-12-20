@@ -6,7 +6,10 @@
  * one flat array where every divider is a row of its own, so FlashList can recycle and measure
  * them like anything else. The rules are unchanged:
  *
- *  - Messages from people you blocked are not rendered (and so take no part in grouping).
+ *  - Messages from people you blocked collapse: each run of them is one row ("N blocked
+ *    messages · Show") that the reader can open (`shownBlockedRuns`, keyed by the run's first
+ *    message id), and the message after it always starts a new group. Collapsed, the row
+ *    carries the run's newest id as its read position.
  *  - A row starts a new group (avatar + name) when it is a reply, the first row, from a
  *    different sender than the row above, or more than 5 minutes after it.
  *  - A day divider precedes the first row and every row on a new local calendar day.
@@ -21,9 +24,8 @@
  *  - The intro shows once history is exhausted (or the room is empty); history edges stand
  *    in for the pages still to load at either end.
  *
- * Deliberate difference: the web finds the first-unread and E2EE rows by index into the raw
- * list but renders the blocked-filtered one, so a blocked user's message can shift them by a
- * row; here both are found among the rows actually shown.
+ * The first-unread and E2EE rows are found among the messages actually drawn, as the web's
+ * are (it indexed the raw list until it collapsed blocked runs too).
  */
 import { messageIdGt } from '@web/stores/readState';
 import { isSnowflakeId } from './constants';
@@ -54,6 +56,9 @@ export type MessageListItem =
   | { kind: 'dateDivider'; key: string; date: string; newMessages: boolean }
   | { kind: 'newDivider'; key: string }
   | { kind: 'e2eeDivider'; key: string; encrypted: boolean }
+  /** Consecutive messages from blocked people. `ackId`: the run's newest id while collapsed,
+   * so reading past the row still marks the room read; null once opened (its rows do it). */
+  | { kind: 'blockedRun'; key: string; runKey: string; count: number; ackId: string | null; shown: boolean; groupStart: boolean }
   | {
       kind: 'message';
       key: string;
@@ -74,6 +79,8 @@ export interface BuildMessageListInput {
   messages: readonly ListMessage[];
   currentUserId: string | null;
   isBlocked: (userId: string) => boolean;
+  /** Runs of blocked messages the reader opened, by the run's first message id. */
+  shownBlockedRuns?: ReadonlySet<string>;
   /** The read cursor frozen on entry (see useEntrySnapshot). */
   lastReadMessageId: string | null;
   /** The newest id loaded on entry; null until the first rows arrive. */
@@ -193,13 +200,36 @@ export interface MessageListModel {
   items: MessageListItem[];
   /** The message the NEW divider sits above - where landing scrolls on first view. */
   firstUnreadId: string | null;
-  /** Ids of the rendered messages, oldest first (blocked senders removed). */
+  /** Ids of the rendered messages, oldest first (a collapsed blocked run's are not). */
   visibleIds: string[];
+}
+
+type Entry = { kind: 'message'; msg: ListMessage } | { kind: 'run'; runKey: string; messages: ListMessage[]; shown: boolean };
+
+/** The list in drawing order: messages, and each run of blocked ones as a run entry followed by
+ * its messages when the reader opened it. */
+function entriesOf(input: BuildMessageListInput): Entry[] {
+  const all = input.messages;
+  const out: Entry[] = [];
+  for (let i = 0; i < all.length; ) {
+    if (!input.isBlocked(all[i]!.sender_id)) {
+      out.push({ kind: 'message', msg: all[i++]! });
+      continue;
+    }
+    const run: ListMessage[] = [];
+    while (i < all.length && input.isBlocked(all[i]!.sender_id)) run.push(all[i++]!);
+    const runKey = run[0]!.id;
+    const shown = input.shownBlockedRuns?.has(runKey) === true;
+    out.push({ kind: 'run', runKey, messages: run, shown });
+    if (shown) for (const msg of run) out.push({ kind: 'message', msg });
+  }
+  return out;
 }
 
 export function buildMessageList(input: BuildMessageListInput): MessageListModel {
   const all = input.messages;
-  const visible = all.filter((m) => !input.isBlocked(m.sender_id));
+  const entries = entriesOf(input);
+  const visible = entries.flatMap((e) => (e.kind === 'message' ? [e.msg] : []));
   const items: MessageListItem[] = [];
 
   const hasMoreOlder = input.hasMoreOlder ?? true;
@@ -214,9 +244,28 @@ export function buildMessageList(input: BuildMessageListInput): MessageListModel
   });
   const { firstPlaintext, firstEncryptedAfterPlaintext } = e2eeDividerIndices(visible);
 
-  for (let i = 0; i < visible.length; i++) {
-    const msg = visible[i]!;
-    const prev = i > 0 ? visible[i - 1] : undefined;
+  let prev: ListMessage | undefined;
+  let i = -1; // index into `visible`
+  for (const entry of entries) {
+    if (entry.kind === 'run') {
+      const first = entry.messages[0]!;
+      const key = `b:${input.rowKeys?.get(first.id) ?? first.id}`;
+      if (shouldShowDateHeader(first, prev)) items.push({ kind: 'dateDivider', key: `d:${key}`, date: first.created_at, newMessages: false });
+      items.push({
+        kind: 'blockedRun',
+        key,
+        runKey: entry.runKey,
+        count: entry.messages.length,
+        ackId: entry.shown ? null : entry.messages[entry.messages.length - 1]!.id,
+        shown: entry.shown,
+        groupStart: !!prev,
+      });
+      // No author, so whatever follows starts a group of its own.
+      prev = { id: key, sender_id: '', authorKey: 'blocked', created_at: first.created_at };
+      continue;
+    }
+    i++;
+    const msg = entry.msg;
     const key = input.rowKeys?.get(msg.id) ?? msg.id;
     const isUnread = i === unreadIdx;
     const isNewDay = shouldShowDateHeader(msg, prev);
@@ -236,6 +285,7 @@ export function buildMessageList(input: BuildMessageListInput): MessageListModel
       system: !!msg.system_type,
       pending: msg.pending === true,
     });
+    prev = msg;
   }
 
   if (all.length > 0 && (input.hasMoreNewer ?? false)) {

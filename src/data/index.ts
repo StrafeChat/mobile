@@ -23,6 +23,7 @@ export * from './rooms';
 export * from './spaceRoomTree';
 export * from './spaceRoomList';
 export * from './collapsedSections';
+export * from './blockedRuns';
 export * from './memberList';
 export * from './members';
 export * from './users';

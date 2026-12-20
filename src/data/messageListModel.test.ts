@@ -160,11 +160,29 @@ describe('E2EE dividers', () => {
 });
 
 describe('blocked senders, mentions, edges', () => {
-  test('blocked senders are not rendered and do not break grouping', () => {
-    const list = [msg('1', ALICE, day1(9)), msg('2', BOB, day1(9, 1)), msg('3', ALICE, day1(9, 2))];
+  test('a run of blocked messages collapses into one row, and the next message starts a group', () => {
+    const list = [msg('1', ALICE, day1(9)), msg('2', BOB, day1(9, 1)), msg('3', BOB, day1(9, 1)), msg('4', ALICE, day1(9, 2))];
     const r = build(list, { isBlocked: (id) => id === BOB });
-    expect(r.visibleIds).toEqual(['1', '3']);
-    expect(kinds(r.items)).toEqual(['intro', 'date', 'm:1*', 'm:3']);
+    expect(r.visibleIds).toEqual(['1', '4']);
+    expect(kinds(r.items)).toEqual(['intro', 'date', 'm:1*', 'blockedRun', 'm:4*']);
+    const run = r.items.find((i) => i.kind === 'blockedRun');
+    // Collapsed, it stands in for its newest message as the read position.
+    expect(run).toMatchObject({ key: 'b:2', runKey: '2', count: 2, ackId: '3', shown: false, groupStart: true });
+  });
+
+  test('an opened run shows its messages under the row, which no longer carries a read position', () => {
+    const list = [msg('1', ALICE, day1(9)), msg('2', BOB, day1(9, 1)), msg('3', BOB, day1(9, 1)), msg('4', ALICE, day1(9, 2))];
+    const r = build(list, { isBlocked: (id) => id === BOB, shownBlockedRuns: new Set(['2']) });
+    expect(r.visibleIds).toEqual(['1', '2', '3', '4']);
+    expect(kinds(r.items)).toEqual(['intro', 'date', 'm:1*', 'blockedRun', 'm:2*', 'm:3', 'm:4*']);
+    expect(r.items.find((i) => i.kind === 'blockedRun')).toMatchObject({ shown: true, ackId: null });
+  });
+
+  test('separate runs are separate rows; a run starting a new day gets the day divider', () => {
+    const list = [msg('1', BOB, day1(9)), msg('2', ALICE, day1(9, 1)), msg('3', BOB, day2(9)), msg('4', BOB, day2(9, 1))];
+    const r = build(list, { isBlocked: (id) => id === BOB });
+    expect(kinds(r.items)).toEqual(['intro', 'date', 'blockedRun', 'm:2*', 'date', 'blockedRun']);
+    expect(r.items.filter((i) => i.kind === 'blockedRun').map((i) => (i.kind === 'blockedRun' ? i.count : 0))).toEqual([1, 2]);
   });
 
   test('a blocked message is never the NEW row', () => {
