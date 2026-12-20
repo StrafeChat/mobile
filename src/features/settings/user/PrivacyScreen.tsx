@@ -5,7 +5,8 @@
  * chats (off by default: making one sends the link to the server), showing your birthday, and
  * Bridges (spec 5.9, the web's Privacy page): the account default for whether bridges may copy
  * your messages to other platforms, and the spaces with a bridged room, each one tap from its
- * own "Bridge privacy" choice. The server enforces it on every bridge's feed.
+ * own "Bridge privacy" choice. The server enforces it on every bridge's feed. Recent activity
+ * (the games kept on your profile for 14 days, opt-in) is here too: the phone has no Activity page.
  */
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -22,13 +23,14 @@ import { setAccountBridgeConsent } from '@web/api/bridges';
 import { ensureAccountBridgeConsent, ensureSpaceBridgeConsent, setAccountConsentLocal } from '@web/stores/bridges';
 import { openSpaceBridgeConsent } from '@web/stores/bridgeConsentDialog';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
-import { useBridgeConsent, useBridgedSpaces, useFriendIds, useNotificationPrefs, useRelationship, useSettings } from '@/data';
+import { useBridgeConsent, useBridgedSpaces, useFriendIds, useInstance, useNotificationPrefs, useRelationship, useSettings } from '@/data';
 import { useSolid } from '@/bridge/solid';
 import { openBridgesLearnMore } from '@/features/room/bridges/learnMore';
 import { Avatar, Button, ListSection, Text } from '@/ui';
 import { Note, SettingItem, SettingToggle } from '../components/rows';
 import { SettingsScreen } from '../components/SettingsScreen';
 import { useLocale } from '../hooks/useLocale';
+import { RecentActivitySection } from './RecentActivitySection';
 
 function BlockedRow({ userId }: { userId: string }) {
   const rel = useRelationship(userId);
@@ -146,6 +148,7 @@ export function PrivacyScreen() {
     catch (err) { setBotError(translateCaughtApiError(err, t).join(' ')); }
     finally { setBotBusy(false); }
   }
+  const instanceInfo = useInstance();
   const blocked = useFriendIds('blocked');
   const prefs = useNotificationPrefs();
   const settings = useSettings();
@@ -213,6 +216,7 @@ export function PrivacyScreen() {
       <ListSection title={t('privacy.botPMs.title')} footer={t('privacy.botPMs.note')}>
         <SettingToggle icon="robot" title={t('privacy.botPMs.allow')} description={botPMsAllowed ? t('privacy.botPMs.allowOn') : t('privacy.botPMs.allowOff')} value={botPMsAllowed} busy={botBusy} error={botError} onValueChange={(on) => void toggleBotPMs(on)} testID="bot-pms-allowed" />
       </ListSection>
+      {instanceInfo.recentActivity ? <RecentActivitySection /> : null}
       <BridgesSection />
 
       <ListSection title={t('friends.sections.blocked', { count: blocked.length })}>

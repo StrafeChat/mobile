@@ -67,6 +67,8 @@ export interface InstanceInfo {
   emailEnabled: boolean;
   /** The signed-in account administers this instance (decides whether admin entry points exist). */
   instanceAdmin: boolean;
+  /** Accounts may keep recent activity on their profile (/users/@me/recent-activity). */
+  recentActivity: boolean;
 }
 
 /** What the app knows about its instance. Re-renders when /, or /instance/me, answers. */
@@ -80,6 +82,7 @@ export function useInstance(): InstanceInfo {
     inviteOnly: instance.inviteOnly,
     emailEnabled: instance.email.enabled,
     instanceAdmin: instance.instanceAdmin,
+    recentActivity: instance.recentActivity,
   }));
 }
 

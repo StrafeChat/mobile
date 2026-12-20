@@ -28,6 +28,7 @@ export * from './memberList';
 export * from './members';
 export * from './users';
 export * from './activity';
+export * from './gameDetails';
 export * from './messageListModel';
 export * from './messages';
 export * from './typing';
