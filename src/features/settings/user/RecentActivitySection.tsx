@@ -12,17 +12,18 @@ import { primeGameDetails } from '@web/stores/gameDetails';
 import { confirmDialog } from '@web/stores/confirmDialog';
 import { useGameDetails } from '@/data';
 import { Button, IconButton, ListSection } from '@/ui';
-import { GameCover } from '@/features/room/profile/ProfileActivity';
+import { GameCover, useClock } from '@/features/room/profile/ProfileActivity';
 import { Note, SettingItem, SettingToggle } from '../components/rows';
 
 function GameRow({ game, busy, onRemove }: { game: RecentGame; busy: boolean; onRemove: () => void }) {
   const looked = useGameDetails(game.game ? null : game.name);
   const details = game.game ?? looked;
+  const now = useClock(false);
   return (
     <SettingItem
       leading={<GameCover name={game.name} cover={details?.cover} size="sm" />}
       title={game.name}
-      description={t('activity.lastPlayed', { when: formatPlayedAgo(game.lastPlayedAt, Date.now(), currentLanguage()) })}
+      description={t('activity.lastPlayed', { when: formatPlayedAgo(game.lastPlayedAt, now, currentLanguage()) })}
       trailing={<IconButton icon="xmark" label={t('settings.activity.recentRemove')} disabled={busy} onPress={onRemove} />}
     />
   );
