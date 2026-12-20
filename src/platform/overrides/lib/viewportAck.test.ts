@@ -12,9 +12,13 @@ import { AppState } from 'react-native';
 
 type Listener = (state: string) => void;
 const appStateListeners: Listener[] = [];
+const focusListeners: (() => void)[] = [];
+const blurListeners: (() => void)[] = [];
 Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true, writable: true });
-jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: Listener) => {
-  appStateListeners.push(fn);
+jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, fn: Listener) => {
+  if (type === 'change') appStateListeners.push(fn);
+  if (type === 'focus') focusListeners.push(fn as () => void);
+  if (type === 'blur') blurListeners.push(fn as () => void);
   return { remove: () => undefined };
 }) as never);
 
@@ -86,6 +90,7 @@ beforeEach(() => {
   mockAckRoom.mockClear();
   mockKeepalive.mockClear();
   setAppState('active');
+  for (const fn of focusListeners) fn();
   showRoom('1');
   // Store setters merge; reconcile replaces, so no state leaks between tests.
   setReadState('byRoom', reconcile({}));
@@ -124,20 +129,31 @@ describe('createRoomViewportAck', () => {
     setAppState('inactive');
     ack.setBottomVisibleMessageId('101');
     expect(mockAckRoom).not.toHaveBeenCalled();
-    expect(getPendingAck()).toEqual({ roomId: '1', messageId: '101' });
+    expect(getPendingAck()).toBeNull();
 
     setAppState('active');
     expect(mockAckRoom).toHaveBeenCalledWith('1', '101');
     ack.dispose();
   });
 
-  it('flushes a pending position as a keepalive when the app goes to the background', () => {
+  it('does not read behind the Android notification drawer while AppState stays active', () => {
+    loadRoom('1', ['100', '101', '105']);
+    const ack = createRoomViewportAck('1');
+    for (const fn of blurListeners) fn();
+    ack.setBottomVisibleMessageId('105');
+    expect(mockAckRoom).not.toHaveBeenCalled();
+    expect(getPendingAck()).toBeNull();
+    for (const fn of focusListeners) fn();
+    expect(mockAckRoom).toHaveBeenCalledWith('1', '105');
+  });
+
+  it('never flushes an unseen position when the app goes to the background', () => {
     loadRoom('1', ['100', '101', '105']);
     const ack = createRoomViewportAck('1');
     setAppState('inactive');
     ack.setBottomVisibleMessageId('101');
     setAppState('background');
-    expect(mockKeepalive).toHaveBeenCalledWith('1', '101');
+    expect(mockKeepalive).not.toHaveBeenCalled();
     ack.dispose();
   });
 
@@ -150,12 +166,12 @@ describe('createRoomViewportAck', () => {
     ack.dispose();
   });
 
-  it('heals a dangling last_message_id at the live tail, but not inside a jumped-to window', () => {
-    // 105 was deleted: the newest loaded is 103 but the room still claims 105.
+  it('never reads past the visible message, even when metadata leads the loaded tail', () => {
+    // 105 may still be arriving; its absence from the loaded list does not prove deletion.
     loadRoom('1', ['100', '103']);
     const ack = createRoomViewportAck('1');
     ack.setBottomVisibleMessageId('103');
-    expect(mockAckRoom).toHaveBeenLastCalledWith('1', '105');
+    expect(mockAckRoom).toHaveBeenLastCalledWith('1', '103');
     ack.dispose();
 
     mockAckRoom.mockClear();
@@ -167,13 +183,18 @@ describe('createRoomViewportAck', () => {
     reading.dispose();
   });
 
-  it('acks a truly empty room straight to its last_message_id once loaded', () => {
+  it('never acknowledges an empty room from metadata alone', () => {
     setMessages('loading', '1', true);
     const ack = createRoomViewportAck('1');
     expect(mockAckRoom).not.toHaveBeenCalled();
     loadRoom('1', []);
-    expect(mockAckRoom).toHaveBeenCalledWith('1', '105');
+    expect(mockAckRoom).not.toHaveBeenCalled();
     ack.dispose();
+  });
+
+  it('does not mistake an unloaded room for an empty room', () => {
+    createRoomViewportAck('1');
+    expect(mockAckRoom).not.toHaveBeenCalled();
   });
 
   it('clears a stranded mention with a non-advancing ack, only while in front', () => {

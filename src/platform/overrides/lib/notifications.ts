@@ -8,9 +8,9 @@
  * has had real bugs fixed in it (space channels once took the PM rules), so it is not copied:
  * this module calls the web's maybeNotifyMessage.
  *
- * The one thing that function reads that the app lacks is `document.visibilityState` - "is the
- * tab on screen". The app deliberately has no global `document` (see shims/window.ts), so for
- * the duration of that synchronous call only, a `document` carrying nothing but the visibility
+ * That function checks `document.visibilityState` and `document.hasFocus()`. The app deliberately
+ * has no global `document` (see shims/window.ts), so for the duration of that synchronous call
+ * only, a `document` carrying the visibility and focus
  * - from AppState: on screen only while the app is active - stands in for it. Everything else
  * it uses is already provided:
  *
@@ -29,6 +29,7 @@ export { onNavigateRequest, requestNavigate } from '@web-original/lib/notificati
 interface VisibilityOnlyDocument {
   readonly visibilityState: 'visible' | 'hidden';
   readonly hidden: boolean;
+  hasFocus(): boolean;
 }
 
 function appVisibility(): 'visible' | 'hidden' {
@@ -46,7 +47,7 @@ function withVisibilityDocument(fn: () => void): void {
     return;
   }
   const visibilityState = appVisibility();
-  const doc: VisibilityOnlyDocument = { visibilityState, hidden: visibilityState === 'hidden' };
+  const doc: VisibilityOnlyDocument = { visibilityState, hidden: visibilityState === 'hidden', hasFocus: () => visibilityState === 'visible' };
   g.document = doc;
   try {
     fn();
