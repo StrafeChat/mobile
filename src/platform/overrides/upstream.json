@@ -4,7 +4,7 @@
     "When it fails: git -C web diff <web below> HEAD -- src/<file>, port every hunk into the file's `port` list, update its sha256, and set `web` to the new submodule commit.",
     "An area's `covers` are web/src path prefixes: an override of a module under one of them (manifest entry or @web-original/ import outside tests) must be pinned here. A wrapper that only re-exports needs no pin; list it under the area's `unpinned` with the reason."
   ],
-  "web": "75a52e0a366ff0b881c1125bfb4acc88f86b90d1",
+  "web": "6be3acc0ba4bb6ae21d2839b629027875f6f7a61",
   "areas": {
     "voice": {
       "note": "stores/voice.ts is a copy that keeps its M1-M9 list of mobile changes; the lib/voice leaves are native implementations behind the same exports.",
@@ -14,7 +14,7 @@
       ],
       "files": {
         "stores/voice.ts": {
-          "sha256": "aa388361e482fa73e236f0b7ce469273d2b9c832543674a7d0fbc4bae0466f1c",
+          "sha256": "c00af8e91d1d8c7d3961143c7ab0df488ee5881aab59ac285d350f18b0577fd9",
           "port": [
             "src/platform/overrides/voice/stores/voice.ts"
           ]

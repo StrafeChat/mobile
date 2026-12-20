@@ -76,6 +76,7 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
   RemoteTrackPublication,
+  type TrackPublication,
 } from 'livekit-client';
 // MOBILE (M1): web-relative imports as @web/..., mobile leaves from src/platform/voice.
 import { AppState, Platform } from 'react-native';
@@ -404,10 +405,16 @@ const [trackVersion, setTrackVersion] = createSignal(0);
 /** How long others stay ducked after a priority speaker stops talking. */
 const DUCK_RELEASE_MS = 700;
 
-/** A published track by sid; reactive on publication changes. */
+/**
+ * A published track by sid, or undefined while its sender has it muted; reactive on
+ * publication and mute changes. LiveKit turns a camera off by muting it, keeping the
+ * publication: a tile asking only "is there a sid" kept showing a frozen, black video
+ * instead of going back to the avatar.
+ */
 export function trackFor(sid: string | undefined): Track | undefined {
   void trackVersion();
-  return sid ? live.tracks.get(sid) : undefined;
+  const track = sid ? live.tracks.get(sid) : undefined;
+  return track && !track.isMuted ? track : undefined;
 }
 
 function userIdOf(p: Participant | string): string {
@@ -630,6 +637,15 @@ function wireRoom(room: Room, gen: number) {
     setMedia(uid, pub.source === Track.Source.ScreenShare ? 'screen' : 'camera', undefined);
     if (voice.focus === `${uid}:screen` && pub.source === Track.Source.ScreenShare) setVoice('focus', null);
   });
+
+  // Muting keeps the publication (and its sid in voice.media); only trackFor's answer
+  // changes, so the tiles re-read it. Fires for our own tracks and everyone else's.
+  const onMuteChange = (pub: TrackPublication) => {
+    if (!mine()) return;
+    if (pub.source === Track.Source.Camera || pub.source === Track.Source.ScreenShare) setTrackVersion((v) => v + 1);
+  };
+  room.on(RoomEvent.TrackMuted, onMuteChange);
+  room.on(RoomEvent.TrackUnmuted, onMuteChange);
 
   room.on(RoomEvent.LocalTrackPublished, (pub: LocalTrackPublication) => {
     if (!mine() || !pub.track) return;

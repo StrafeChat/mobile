@@ -6,7 +6,7 @@
 import type { RoomParticipant } from '@web/api/rooms';
 import { auth } from '@web/stores/auth';
 import { rooms } from '@web/stores/rooms';
-import { noiseSuppressionEnabled, voice, voiceStatesForRoom } from '@web/stores/voice';
+import { noiseSuppressionEnabled, trackFor, voice, voiceStatesForRoom } from '@web/stores/voice';
 import { voiceSettings } from '@web/stores/voiceSettings';
 import { voiceParticipantName, voicePermsFor } from '@web/lib/voice/perms';
 import type { VoicePerms } from '@web/lib/spacePermissions';
@@ -115,11 +115,14 @@ export function useCallRecord(roomId: string | null | undefined) {
   return useSolid(() => (roomId ? voice.calls[roomId] : undefined), [roomId]);
 }
 
-/** A participant's camera / screen track sid (re-renders when it is published or removed). */
+/** A participant's camera / screen track sid while it is sending (re-renders when it is
+ * published, removed, muted or unmuted). A camera turned off is muted, not unpublished, so
+ * the sid alone kept a black video up instead of the avatar. */
 export function useMediaSid(userId: string, kind: 'user' | 'screen'): string | undefined {
   return useSolid(() => {
     const m = voice.media[userId];
-    return kind === 'screen' ? m?.screen : m?.camera;
+    const sid = kind === 'screen' ? m?.screen : m?.camera;
+    return trackFor(sid) ? sid : undefined;
   }, [userId, kind]);
 }
 
