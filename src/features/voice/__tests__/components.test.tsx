@@ -150,6 +150,20 @@ describe('CallScreen', () => {
     expect(screen.getByText('No one is here yet. Join to start talking.')).toBeTruthy();
   });
 
+  test("a voice room's chat button opens its text chat over the call", async () => {
+    await act(async () => {
+      setVoice('byRoom', { v1: [st('me')] });
+      connect('v1', 's1', { keyed: ['me.s-me'] });
+    });
+    await render(
+      <UiProvider>
+        <CallScreen />
+      </UiProvider>,
+    );
+    fireEvent.press(screen.getByTestId('voice-call-chat'));
+    expect(router.push).toHaveBeenCalledWith('/voice-chat/v1?spaceId=s1');
+  });
+
   test('a camera turned off (muted, still published) goes back to the avatar', async () => {
     await act(async () => {
       setVoice('byRoom', { v1: [st('me'), st('b', { self_video: true })] });

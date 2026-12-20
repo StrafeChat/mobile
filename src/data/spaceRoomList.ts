@@ -66,6 +66,15 @@ function mentionCount(roomId: string): number {
  * The flattened room list (see spaceRoomTree.ts for the layout rules). `activeRoomId` is the
  * selected room, `onScreenRoomId` the one on screen (left out: the selected one).
  */
+/** Unread messages in a voice room's chat, for the badge on its chat button. */
+export function useVoiceChatUnread(spaceId: string | null | undefined, roomId: string): number {
+  return useSolid(() => {
+    if (!spaceId) return 0;
+    const room = spaces.spaceRoomsBySpaceId[spaceId]?.find((r) => r.id === roomId);
+    return room ? channelUnread(spaceId, room) : 0;
+  }, [spaceId, roomId]);
+}
+
 export function spaceRoomTree(
   spaceId: string,
   activeRoomId: string | null,

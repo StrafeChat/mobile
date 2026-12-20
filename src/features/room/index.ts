@@ -23,6 +23,7 @@ export {
   openSearchScreen,
   openThreadsScreen,
   openThreadScreen,
+  openVoiceChat,
   openForumScreen,
   openProfileScreen,
   openSafetyScreen,

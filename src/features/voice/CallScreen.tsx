@@ -24,6 +24,8 @@ import { useIsConnectedTo } from '@/data/voice';
 import { usePmRoom, useRoomInfo } from '@/data/rooms';
 import { useInstance, useMyId } from '@/data/me';
 import { useSpace } from '@/data/spaces';
+import { useVoiceChatUnread } from '@/data/spaceRoomList';
+import { openVoiceChat } from '@/features/room/navigation';
 import { callEncryptionSupported } from '@/platform/voice';
 import { openRoom } from '@/shell/state';
 import { useTheme } from '@/theme';
@@ -148,6 +150,7 @@ function CallStage({ roomId, spaceId: spaceHint, voiceEnabled, bottomInset }: { 
   const absent = kind === 'call' ? absentParticipantIds(pm?.participants, states, meId) : [];
   const ringing = kind === 'call' && connected ? ringingNames(call, pm?.participants) : '';
   const roomName = info?.name ?? '…';
+  const chatUnread = useVoiceChatUnread(kind === 'space' ? spaceId : null, roomId);
   const statusLine = connected ? `${t(statusKey(s.status))} · ${t(`voice.quality.${s.quality}`)}` : spaceId ? (space?.name ?? '') : t('nav.privateMessages');
 
   async function join(video: boolean) {
@@ -184,7 +187,18 @@ function CallStage({ roomId, spaceId: spaceHint, voiceEnabled, bottomInset }: { 
                 },
               },
             ]
-          : []),
+          : spaceId
+            ? [
+                {
+                  // A voice room's own text chat opens over the call; back returns to it.
+                  icon: 'message',
+                  label: t('mobile.voice.openChat'),
+                  badge: chatUnread,
+                  onPress: () => openVoiceChat(roomId, spaceId),
+                  testID: 'voice-call-chat',
+                },
+              ]
+            : []),
         ...(connected ? [{ icon: qualityIcon(s.quality), label: t('voice.stats.title'), onPress: toggleVoiceStats, testID: 'voice-stats-button' }] : []),
       ]}
     />

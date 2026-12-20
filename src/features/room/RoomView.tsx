@@ -1,7 +1,8 @@
 /**
  * One conversation: the header, the banners, the message list, who is typing and the
  * composer - for a PM, a group, Notes, a space text channel or a thread, in the shell's
- * content panel or on a pushed screen (a thread). A space voice room shows its voice view.
+ * content panel or on a pushed screen (a thread). A space voice room shows its voice view,
+ * or with `chat`, its own text chat (VoiceChatScreen).
  *
  * The list (chat area) enters and leaves the room in the stores; the composer (composer area)
  * sends (and rises with the keyboard). This view owns the frame around them: the header and
@@ -34,6 +35,8 @@ export interface RoomViewProps {
   spaceId?: string | null;
   /** 'shell' (the content panel) or 'screen' (pushed over the shell, e.g. a thread). */
   mode?: RoomMode;
+  /** A voice room's text chat rather than its voice view. */
+  chat?: boolean;
 }
 
 function useBack(mode: RoomMode): (() => void) | undefined {
@@ -141,7 +144,7 @@ function VoiceRoom({ info, mode }: { info: RoomInfo; mode: RoomMode }) {
   return <VoiceRoomView info={info} onBack={onBack} />;
 }
 
-export function RoomView({ roomId, spaceId, mode = 'shell' }: RoomViewProps) {
+export function RoomView({ roomId, spaceId, mode = 'shell', chat = false }: RoomViewProps) {
   const info = useRoomInfo(roomId, spaceId);
   const hasMembers = !!info?.hasMemberList;
 
@@ -156,7 +159,7 @@ export function RoomView({ roomId, spaceId, mode = 'shell' }: RoomViewProps) {
   }, [mode, hasMembers]);
 
   if (!info) return <RoomMissing roomId={roomId} spaceId={spaceId} mode={mode} />;
-  if (info.kind === 'voice') return <VoiceRoom info={info} mode={mode} />;
+  if (info.kind === 'voice' && !chat) return <VoiceRoom info={info} mode={mode} />;
   if (info.kind === 'section') return <RoomMissing roomId={roomId} spaceId={null} mode={mode} />;
   return <Conversation info={info} mode={mode} />;
 }

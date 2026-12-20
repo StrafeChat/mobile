@@ -18,7 +18,7 @@ import { t } from '@web/i18n/t';
 import { useSolid } from '@/bridge/solid';
 import { deepEqual, useDerived } from './derived';
 import { buildMemberList, isOnlineStatus, membersWhoCanView, type MemberListItem } from './memberList';
-import { isTextLike } from './constants';
+import { holdsMessages } from './constants';
 import { playingLabel } from './activity';
 import { resolveProfile, resolveSpaceUser, type SpaceProfileFields } from './spaceProfileCompat';
 
@@ -40,7 +40,7 @@ export function sourceMembers(source: MemberSource): (RoomParticipant & SpacePro
   const sp = spaces.spaces.find((s) => s.id === spaceId);
   const all = spaces.spaceRoomsBySpaceId[spaceId];
   const room = roomId ? all?.find((r) => r.id === roomId) : undefined;
-  if (!roomId || !sp || !room || !isTextLike(room.type)) return members;
+  if (!roomId || !sp || !room || !holdsMessages(room.type)) return members;
   const { overrides, userOverrides } = channelOverridesSource(room, all);
   return membersWhoCanView(members, {
     ownerId: sp.owner_id,
