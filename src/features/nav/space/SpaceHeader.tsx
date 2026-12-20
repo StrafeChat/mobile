@@ -22,7 +22,9 @@ function Banner({ uri, height }: { uri: string; height: number }) {
   const theme = useTheme();
   return (
     <View style={[StyleSheet.absoluteFill, { height }]} pointerEvents="none">
-      <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={uri} />
+      {/* An animated banner holds its first frame here, beside the room list all day; it plays in
+          the space sheet, which tapping this header opens (the web plays it on hover). */}
+      <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={uri} autoplay={false} />
       {/* A stepped fade to the list's surface (no gradient dependency). */}
       <View style={[styles.fadeTop, { backgroundColor: withAlpha(theme.colors.card, 0.1) }]} />
       <View style={[styles.fadeMid, { backgroundColor: withAlpha(theme.colors.card, 0.55) }]} />

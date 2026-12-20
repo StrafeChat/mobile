@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { t } from '@web/i18n/t';
-import { deleteSpace, patchSpace, transferSpaceOwnership, uploadSpaceBanner, uploadSpaceIcon, type SpaceMember } from '@web/api/spaces';
+import { deleteSpace, patchSpace, removeSpaceBanner, transferSpaceOwnership, uploadSpaceBanner, uploadSpaceIcon, type SpaceMember } from '@web/api/spaces';
 import { addOrUpdateSpace, removeSpace } from '@web/stores/spaces';
 import { formatHandle } from '@web/stores/instance';
 import { setSelectedSpaceId, shell } from '@/shell/state';
@@ -303,6 +303,19 @@ function Overview({ data, setError }: { data: SpaceSettingsData; setError: (m: s
     }
   }
 
+  async function removeBanner() {
+    if (!canManage || bannerBusy) return;
+    setBannerBusy(true);
+    setError('');
+    try {
+      addOrUpdateSpace(await removeSpaceBanner(data.spaceId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('spaceSettings.overview.bannerRemoveFailed'));
+    } finally {
+      setBannerBusy(false);
+    }
+  }
+
   return (
     <>
       <SectionTitle title={t('spaceSettings.overview.identity')} />
@@ -346,8 +359,11 @@ function Overview({ data, setError }: { data: SpaceSettingsData; setError: (m: s
         )}
       </View>
       {canManage ? (
-        <View style={{ marginHorizontal: 12, marginBottom: 16, alignItems: 'flex-start' }}>
+        <View style={{ marginHorizontal: 12, marginBottom: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button title={t('spaceSettings.overview.uploadBanner')} icon="image" variant="outline" size="sm" loading={bannerBusy} onPress={() => void upload('banner')} />
+          {space.banner ? (
+            <Button title={t('common.remove')} variant="ghost" size="sm" disabled={bannerBusy} onPress={() => void removeBanner()} testID="space-remove-banner" />
+          ) : null}
         </View>
       ) : null}
 
