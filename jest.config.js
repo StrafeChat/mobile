@@ -27,6 +27,6 @@ module.exports = {
     '^solid-js/store$': '<rootDir>/node_modules/solid-js/store/dist/store.cjs',
   },
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@livekit/.*|livekit-client|solid-js|@shopify/flash-list|@gorhom/.*|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-mmkv|react-native-nitro-modules|react-native-quick-crypto|react-native-quick-base64|emojibase-data|marked|i18next))',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@livekit/.*|livekit-client|solid-js|@shopify/flash-list|@gorhom/.*|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-mmkv|react-native-nitro-modules|react-native-quick-crypto|react-native-quick-base64|emojibase-data|marked|i18next|plist/|((@types/)?jsdom/node_modules/)?(parse5|entities)/))',
   ],
 };
