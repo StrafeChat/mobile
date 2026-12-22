@@ -8,9 +8,10 @@
  * has had real bugs fixed in it (space channels once took the PM rules), so it is not copied:
  * this module calls the web's maybeNotifyMessage.
  *
- * The one thing that function reads that the app lacks is `document.visibilityState` - "is the
- * tab on screen". The app deliberately has no global `document` (see shims/window.ts), so for
- * the duration of that synchronous call only, a `document` carrying nothing but the visibility
+ * That function checks `document.visibilityState` and `document.hasFocus()`, before anything it waits
+ * for (a role mention may fetch the member list). The app deliberately
+ * has no global `document` (see shims/window.ts), so for the duration of its synchronous part
+ * only, a `document` carrying the visibility and focus
  * - from AppState: on screen only while the app is active - stands in for it. Everything else
  * it uses is already provided:
  *
@@ -29,6 +30,7 @@ export { onNavigateRequest, requestNavigate } from '@web-original/lib/notificati
 interface VisibilityOnlyDocument {
   readonly visibilityState: 'visible' | 'hidden';
   readonly hidden: boolean;
+  hasFocus(): boolean;
 }
 
 function appVisibility(): 'visible' | 'hidden' {
@@ -39,26 +41,25 @@ function appVisibility(): 'visible' | 'hidden' {
  * Run `fn` with a visibility-only `document` installed, removed again before returning. Only
  * when there is no `document` already (there never is in the app; a test may provide one).
  */
-function withVisibilityDocument(fn: () => void): void {
+function withVisibilityDocument<T>(fn: () => T): T {
   const g = globalThis as { document?: unknown };
   if (g.document !== undefined) {
-    fn();
-    return;
+    return fn();
   }
   const visibilityState = appVisibility();
-  const doc: VisibilityOnlyDocument = { visibilityState, hidden: visibilityState === 'hidden' };
+  const doc: VisibilityOnlyDocument = { visibilityState, hidden: visibilityState === 'hidden', hasFocus: () => visibilityState === 'visible' };
   g.document = doc;
   try {
-    fn();
+    return fn();
   } finally {
     delete g.document;
   }
 }
 
 /** Notify for a message that just arrived, if the person's preferences say so. */
-export function maybeNotifyMessage(roomId: string, messageId: string): void {
+export async function maybeNotifyMessage(roomId: string, messageId: string): Promise<void> {
   try {
-    withVisibilityDocument(() => decideAndNotify(roomId, messageId));
+    await withVisibilityDocument(() => decideAndNotify(roomId, messageId));
   } catch (e) {
     // If the web logic starts reading more of `document` than its visibility, this is where it
     // shows: a warning per message rather than an unhandled rejection in the message pipeline.

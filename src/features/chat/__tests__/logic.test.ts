@@ -177,6 +177,27 @@ describe('list logic', () => {
     expect(topVisibleMessage([tok(1), tok(3), tok(2)])).toEqual({ index: 2, id: '10' });
   });
 
+  test('a collapsed blocked run counts as its newest message; an opened one does not', () => {
+    const run = (ackId: string | null) => ({
+      kind: 'blockedRun' as const,
+      key: 'b:40',
+      runKey: '40',
+      count: 2,
+      ackId,
+      shown: ackId === null,
+      groupStart: true,
+    });
+    const collapsed = buildRows([msg('30'), run('41')]).rows;
+    expect(collapsed[1]).toMatchObject({ kind: 'blockedRun', id: '41' });
+    const tok = (rows: typeof collapsed, index: number) => ({ index, isViewable: true, item: rows[index]! });
+    expect(bottomVisibleMessageId([tok(collapsed, 0), tok(collapsed, 1)])).toBe('41');
+    const opened = buildRows([msg('30'), run(null), msg('40'), msg('41')]).rows;
+    expect(opened[1]).not.toHaveProperty('id');
+    expect(bottomVisibleMessageId([tok(opened, 0), tok(opened, 1)])).toBe('30');
+    // The row's divider rides with it, as a message's does.
+    expect(buildRows([{ kind: 'dateDivider', key: 'd:b:40', date: '', newMessages: false }, run('41')]).rows[0]).toMatchObject({ dividers: [{ key: 'd:b:40' }] });
+  });
+
   const geometry = { viewport: 600, content: 5000, moving: false, source: 'scroll' as const, unprompted: 0 };
 
   test('paging: older near the top while more exists; newer only in a jumped-to window', () => {

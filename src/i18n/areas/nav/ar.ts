@@ -44,4 +44,5 @@ export default {
   waiting_few: '{{count}} إشعارات جديدة',
   waiting_many: '{{count}} إشعارًا جديدًا',
   waiting_other: '{{count}} إشعار جديد',
+  themesNoCss: "يستخدم تطبيق الهاتف ألوان السمة. تظهر السمات التي لها CSS خاص بها كاملةً على الويب وتطبيق سطح المكتب.",
 };

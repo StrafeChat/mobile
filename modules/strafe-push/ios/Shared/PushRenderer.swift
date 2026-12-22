@@ -29,8 +29,8 @@ struct PushNotification: Equatable {
 /// What a decrypted push asks of the device.
 enum PushAction: Equatable {
   case show(PushNotification)
-  /// Remove the delivered notifications of this thread (read elsewhere, ringing stopped).
-  case remove(threadIdentifier: String)
+  /// Read cleanup is bounded by a message ID; call-end removes its call thread.
+  case remove(threadIdentifier: String, readThrough: String? = nil)
   case nothing
 }
 
@@ -57,8 +57,8 @@ enum PushRenderer {
 
     switch payload.kind {
     case .read:
-      guard let roomId = payload.roomId else { return .nothing }
-      return .remove(threadIdentifier: PushThread.room(slot: slot, roomId: roomId))
+      guard let roomId = payload.roomId, let cursor = payload.messageId, PushReadCleanup.validID(cursor) else { return .nothing }
+      return .remove(threadIdentifier: PushThread.room(slot: slot, roomId: roomId), readThrough: cursor)
     case .callEnd:
       guard let roomId = payload.roomId else { return .nothing }
       return .remove(threadIdentifier: PushThread.call(slot: slot, roomId: roomId))

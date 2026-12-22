@@ -62,6 +62,13 @@ describe('space channel gates', () => {
     });
   });
 
+  test("a voice room's chat is gated like a text channel's", () => {
+    const voiceRoom = sroom('v', 4);
+    expect(channelGates(input(BASIC, voiceRoom))).toMatchObject({ canSend: true, canReact: true, canPin: false, canDeleteOthers: false, lock: null });
+    expect(channelGates(input(orPerms(PermViewChannel, PermReadMessageHistory), voiceRoom))).toMatchObject({ canSend: false, canAttach: false, lock: { kind: 'noPermission' } });
+    expect(channelGates({ ...input(BASIC, voiceRoom), member: member(ME, ['mod']) })).toMatchObject({ canPin: true, canDeleteOthers: true });
+  });
+
   test('no Send Messages locks the composer and takes attach/@everyone with it', () => {
     const g = channelGates(input(orPerms(PermViewChannel, PermAttachFiles, PermMentionEveryone), text));
     expect(g).toMatchObject({ canSend: false, canReply: false, canAttach: false, canMentionEveryone: false, lock: { kind: 'noPermission' } });

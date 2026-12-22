@@ -9,7 +9,7 @@
 import type { Relationship } from '@web/api/relationships';
 import { RelType } from '@web/stores/relationships';
 import { isPresentStatus, isVisibleStatus, type UserPresence } from '@web/stores/presence';
-import { playingLabel } from '@/data/activity';
+import { listeningLabel, playingLabel } from '@/data/activity';
 
 export type FriendsTab = 'online' | 'all' | 'pending' | 'blocked';
 
@@ -84,6 +84,8 @@ export interface FriendLine {
   text: string;
   /** The game's name when the line is what they are playing (set in bold). */
   playing?: string;
+  /** The song's title when the line is what they are listening to. */
+  listening?: string;
 }
 
 /**
@@ -99,7 +101,9 @@ export function friendLine(rel: Relationship, live: UserPresence | undefined, ha
   const custom = (live ? live.custom_status : rel.user.presence?.custom_status) || undefined;
   if (custom) return { text: custom };
   const playing = live && isPresentStatus(live.status) ? live.activities?.[0]?.name : undefined;
-  return playing ? { text: playingLabel(playing), playing } : { text: handle };
+  if (playing) return { text: playingLabel(playing), playing };
+  const listening = live && isPresentStatus(live.status) ? live.listening?.name : undefined;
+  return listening ? { text: listeningLabel(listening), listening } : { text: handle };
 }
 
 /** The status line under a friend, as plain text (friendLine). */

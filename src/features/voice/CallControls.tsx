@@ -174,6 +174,9 @@ export function CallControls({ roomId, kind, session: s, perms, absentIds, onLea
   const gap = 8;
   const size = Math.max(40, Math.min(54, Math.floor((Math.min(width - 56, 536) - 5 * gap) / 6)));
   const micOff = s.selfMute || s.selfDeaf || s.serverMute || s.suppress;
+  // Without Use Voice Activity the room is push-to-talk whatever the setting (the store gates
+  // the microphone the same way), so the hold button has to be there.
+  const inputMode = settings.inputMode === 'ptt' || !perms.vad ? 'ptt' : 'vad';
   const deafened = s.selfDeaf || s.serverDeaf;
   const route = currentRoute(settings.speakerphone, picked);
   const canShare = screenShareSupported();
@@ -225,7 +228,7 @@ export function CallControls({ roomId, kind, session: s, perms, absentIds, onLea
 
   return (
     <View style={{ alignItems: 'center', gap: 12 }}>
-      {settings.inputMode === 'ptt' ? <PushToTalkButton disabled={micOff} /> : null}
+      {inputMode === 'ptt' ? <PushToTalkButton disabled={micOff} /> : null}
       <View
         style={{
           width: '100%',

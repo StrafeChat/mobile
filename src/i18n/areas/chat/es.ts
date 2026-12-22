@@ -5,6 +5,7 @@
  */
 export default {
   published: 'Publicado en las salas que siguen a esta',
+  forwarded: 'Reenviado',
   listLabel: 'Mensajes',
   loadFailed: 'No se pudieron cargar los mensajes.',
   messageHint: 'Mantén pulsado para ver acciones; desliza a la izquierda para responder',

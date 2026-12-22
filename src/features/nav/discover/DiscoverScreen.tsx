@@ -1,7 +1,8 @@
 /**
  * Discover (DiscoverPage): the spaces and bots this instance's administrators listed - and
  * listings shared by instances it federates with. Spaces join without an invite; a bot's card
- * opens its install consent screen. Search filters on the device; pull to refresh refetches.
+ * opens its install consent screen; a theme installs into Appearance
+ * (its colours: theme CSS is for the web and desktop apps). Search filters on the device; pull to refresh refetches.
  *
  * Joining a space listed elsewhere posts `id@origin_domain` and then opens the LOCAL id the
  * server answers with (the mirror here), never the origin's id.
@@ -12,7 +13,7 @@ import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
-import { joinDiscoverSpace, listDiscoverBots, listDiscoverSpaces, type DiscoverEntry } from '@web/api/discover';
+import { joinDiscoverSpace, listDiscoverBots, listDiscoverSpaces, listDiscoverThemes, type DiscoverEntry } from '@web/api/discover';
 import { getSpace } from '@web/api/spaces';
 import { addOrUpdateSpace } from '@web/stores/spaces';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
@@ -21,6 +22,7 @@ import { useTheme } from '@/theme';
 import { Avatar, Banner, Button, EmptyState, Header, Icon, SearchInput, SegmentedControl, Spinner, Text, withAlpha } from '@/ui';
 import { goBack, goToSpace, openBotInstall } from '../navigation';
 import { SpaceIcon } from '../SpaceIcon';
+import { ThemeListingCard } from './ThemeListingCard';
 import { hasRemoteListings, isJoinedListing, visibleListings, type DiscoverScope, type DiscoverTab } from './model';
 
 interface Loadable {
@@ -166,6 +168,7 @@ export function DiscoverScreen() {
   const [query, setQuery] = useState('');
   const [spaceList, setSpaceList] = useState<Loadable>(INITIAL);
   const [botList, setBotList] = useState<Loadable>(INITIAL);
+  const [themeList, setThemeList] = useState<Loadable>(INITIAL);
   const [joining, setJoining] = useState('');
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -173,8 +176,9 @@ export function DiscoverScreen() {
   const mine = useMemo(() => new Set(mySpaceIds), [mySpaceIds]);
 
   const load = useCallback(async () => {
-    const [s, b] = await Promise.allSettled([listDiscoverSpaces(), listDiscoverBots()]);
+    const [s, b, th] = await Promise.allSettled([listDiscoverSpaces(), listDiscoverBots(), listDiscoverThemes()]);
     setSpaceList(s.status === 'fulfilled' ? { loading: false, failed: false, data: s.value } : { loading: false, failed: true, data: [] });
+    setThemeList(th.status === 'fulfilled' ? { loading: false, failed: false, data: th.value } : { loading: false, failed: true, data: [] });
     setBotList(b.status === 'fulfilled' ? { loading: false, failed: false, data: b.value } : { loading: false, failed: true, data: [] });
   }, []);
 
@@ -187,7 +191,7 @@ export function DiscoverScreen() {
     void load().finally(() => setRefreshing(false));
   }, [load]);
 
-  const current = tab === 'spaces' ? spaceList : botList;
+  const current = tab === 'spaces' ? spaceList : tab === 'bots' ? botList : themeList;
   const anyRemote = hasRemoteListings(spaceList.data);
   const visible = useMemo(() => visibleListings(current.data, tab, scope, query), [current.data, tab, scope, query]);
   const columns = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
@@ -220,9 +224,11 @@ export function DiscoverScreen() {
       <View style={styles.cell}>
         {item.space ? (
           <SpaceCard entry={item} joined={isJoinedListing(item, mine)} joining={joining === item.space.id} onJoin={(e) => void join(e)} />
-        ) : (
+        ) : item.theme ? (
+          <ThemeListingCard entry={item} />
+        ) : item.bot ? (
           <BotCard entry={item} />
-        )}
+        ) : null}
       </View>
     ),
     [mine, joining, join],
@@ -230,7 +236,8 @@ export function DiscoverScreen() {
 
   const header = (
     <View style={styles.controls}>
-      <Text tone="muted">{t('discover.subtitle')}</Text>
+      <Text tone="muted">{tab === 'themes' ? t('discover.themes.subtitle') : t('discover.subtitle')}</Text>
+      {tab === 'themes' ? <Text variant="caption">{t('mobile.nav.themesNoCss')}</Text> : null}
       {tab === 'spaces' && anyRemote ? (
         <SegmentedControl<DiscoverScope>
           value={scope}
@@ -257,6 +264,7 @@ export function DiscoverScreen() {
           items={[
             { id: 'spaces', label: t('discover.tabs.spaces'), icon: 'fa-compass' },
             { id: 'bots', label: t('discover.tabs.bots'), icon: 'fa-robot' },
+            { id: 'themes', label: t('discover.tabs.themes'), icon: 'fa-palette' },
           ]}
         />
       </View>
@@ -268,8 +276,8 @@ export function DiscoverScreen() {
           data={current.failed ? [] : visible}
           numColumns={columns}
           renderItem={renderItem}
-          keyExtractor={(e) => (e.space ? `s:${e.space.origin_domain ?? ''}:${e.space.id}` : `b:${e.bot?.application_id ?? e.id}`)}
-          getItemType={(e) => (e.space ? 'space' : 'bot')}
+          keyExtractor={(e) => (e.space ? `s:${e.space.origin_domain ?? ''}:${e.space.id}` : e.theme ? `t:${e.id}` : `b:${e.bot?.application_id ?? e.id}`)}
+          getItemType={(e) => (e.space ? 'space' : e.theme ? 'theme' : 'bot')}
           extraData={`${joining}:${mine.size}`}
           ListHeaderComponent={header}
           ListEmptyComponent={
@@ -278,7 +286,7 @@ export function DiscoverScreen() {
             ) : (
               <EmptyState
                 icon="fa-compass"
-                title={query.trim() ? t('discover.noResults') : tab === 'spaces' ? t('discover.emptySpaces') : t('discover.emptyBots')}
+                title={query.trim() ? t('discover.noResults') : tab === 'spaces' ? t('discover.emptySpaces') : tab === 'bots' ? t('discover.emptyBots') : t('discover.themes.empty')}
               />
             )
           }

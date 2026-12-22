@@ -25,7 +25,7 @@ import { formatBirthday } from '@web/lib/utils/birthday';
 import { spaces, spaceRoles } from '@web/stores/spaces';
 import { t } from '@web/i18n/t';
 import { useSolid } from '@/bridge/solid';
-import { memberCanEditNickname, mySpaceMember, spaceMemberOf, useActivity } from '@/data';
+import { memberCanEditNickname, mySpaceMember, spaceMemberOf, useActivity, useListening } from '@/data';
 import { openSpaceProfile } from '@/features/settings';
 import { dismissProfileSheet, profileSheet } from '@/platform/presenters';
 import { setProfileSheet } from '@/platform/presenters/profileSheet';
@@ -51,6 +51,7 @@ import { openSafetyScreen } from '../navigation';
 import { presentNicknameSheet } from '../nicknameSheet';
 import { IdentityBlock } from './IdentityBlock';
 import { ProfileActivity } from './ProfileActivity';
+import { ProfileConnections } from './ProfileConnections';
 import { ProfileArt } from './ProfileArt';
 import { SectionLabel } from './SectionLabel';
 import {
@@ -315,7 +316,9 @@ export function ProfileSheetHost() {
   const spaceId = subject?.spaceId;
   const canEditNickname = useCanEditNickname(spaceId, subject?.userId);
   // Live, by user id: the game comes and goes while the sheet is open.
-  const playing = !!useActivity(subject?.userId);
+  const activity = useActivity(subject?.userId);
+  const song = useListening(subject?.userId);
+  const playing = !!activity || !!song;
 
   if (!subject) return <Sheet open={false} onClose={() => undefined} />;
   const isSelf = subject.userId === viewerId;
@@ -483,6 +486,7 @@ export function ProfileSheetHost() {
               </View>
             ) : null}
             <BirthdayFact birthday={subject.birthday} />
+            <ProfileConnections userId={subject.userId} compact />
             <RolesSection subject={subject} ctx={ctx} />
             {subject.joinedAtLabel ? (
               <Text variant="caption">

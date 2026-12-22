@@ -74,6 +74,13 @@ describe('space rail badges', () => {
     expect(spaceUnreadCount('s1', null)).toBe(2);
   });
 
+  test('cold login shows space and room unreads even when the per-user room copy is stale', () => {
+    setRooms({ rooms: [{ id: 't1', type: 3, space_id: 's1', recipients: [], created_at: '', last_message_id: '40', last_read_message_id: '40' }] });
+    setReadState('byRoom', 't1', { lastReadMessageId: '40', mentionCount: 0 });
+    expect(channelRowView('s1', 't1', null)).toMatchObject({ unread: 1, showUnreadPip: true, bold: true });
+    expect(spaceUnreadCount('s1', null)).toBe(2);
+  });
+
   test('loaded messages win over metadata (own messages never unread)', () => {
     setMessages('byRoom', 't1', [message('t1', '41', ME), message('t1', '42', 'x'), message('t1', '43', 'x')]);
     expect(spaceUnreadCount('s1', null)).toBe(3);

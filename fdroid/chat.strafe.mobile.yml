@@ -16,9 +16,9 @@ RepoType: git
 Repo: https://github.com/StrafeChat/mobile.git
 
 Builds:
-  - versionName: 0.5.6
-    versionCode: 18
-    commit: v0.5.6-beta.1
+  - versionName: 0.6.0
+    versionCode: 19
+    commit: v0.6.0
     submodules: true
     sudo:
       - apt-get update
@@ -99,5 +99,5 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 # The version lives in app.json (Expo), not in a Gradle file.
 UpdateCheckData: app.json|"versionCode":\s*(\d+)|app.json|"version":\s*"([\d.]+)"
-CurrentVersion: 0.5.6
-CurrentVersionCode: 18
+CurrentVersion: 0.6.0
+CurrentVersionCode: 19

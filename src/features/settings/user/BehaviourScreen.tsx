@@ -5,7 +5,7 @@
  * swipe-to-reply gesture (off by default: a leftward swipe opens the member list).
  */
 import { t } from '@web/i18n/t';
-import { setRestoreLastVisited, setSpellcheck } from '@web/stores/settings';
+import { setReplyMention, setRestoreLastVisited, setSpellcheck } from '@web/stores/settings';
 import { useSolid } from '@/bridge/solid';
 import { useSettings } from '@/data';
 import { setSwipeToReplyEnabled, swipeToReplyEnabled } from '@/features/chat/preferences';
@@ -36,6 +36,14 @@ export function BehaviourScreen() {
           value={settings.spellcheck}
           onValueChange={setSpellcheck}
           testID="behaviour-spellcheck"
+        />
+        <SettingToggle
+          icon="at"
+          title={t('settings.keybinds.replyMention')}
+          description={t('settings.keybinds.replyMentionHint')}
+          value={settings.replyMention}
+          onValueChange={setReplyMention}
+          testID="behaviour-reply-mention"
         />
         <SettingToggle
           icon="reply"

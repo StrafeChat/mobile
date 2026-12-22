@@ -79,6 +79,7 @@ jest.mock('@web/stores/voiceSettings', () => ({
   voiceSettings: { inputMode: 'vad', inputVolume: 100, outputVolume: 100, noiseSuppression: 'off', pttKey: '' },
 }));
 jest.mock('@web/stores/keybinds', () => ({ comboFromEvent: jest.fn(), hasStrongModifier: jest.fn(), isTextEntry: jest.fn() }));
+jest.mock('@web/lib/voice/perms', () => ({ voicePermsFor: () => ({ connect: true, speak: true, video: true, muteMembers: false, deafenMembers: false, moveMembers: false, vad: true, priority: false }) }));
 jest.mock('@web/lib/voice/screenShare', () => ({ screenShareCaptureOptions: jest.fn(), screenShareEncoding: jest.fn() }));
 jest.mock('@web/lib/voice/stats', () => ({ sampleVoiceStats: jest.fn() }));
 jest.mock('@web/lib/e2ee/callKeys', () => ({

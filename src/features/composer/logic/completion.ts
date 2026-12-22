@@ -12,12 +12,12 @@
  * - ':' needs two characters, then custom emoji whose name contains the query (max 6), then
  *   Unicode emoji (max 8, the viewer's skin tone applied);
  * - '#' offers text channels whose name starts with the query;
- * - '@' offers people (yourself included, labelled You), mentionable roles, and @everyone /
- *   @here where the viewer may use them; a person matches by the start of their nickname,
+ * - '@' offers people (yourself included, labelled You), mentionable roles (every role for a
+ *   viewer who may mention @everyone), and @everyone / @here where the viewer may use them; a person matches by the start of their nickname,
  *   display name or username, and is shown by their space profile (name and face) - but the
  *   inserted text is always `@username`, the only form serializeDraft turns into a mention, so
  *   a nickname that copies someone's username can never take their mentions;
- * - at most 12 rows; picking replaces [trigger, caret) with the insert text.
+ * - at most 12 rows, people trimmed so matching roles (up to 4) and the specials still fit; picking replaces [trigger, caret) with the insert text.
  */
 import { t } from '@web/i18n/t';
 import { spaceRoleColorHex } from '@web/lib/spacePermissions';
@@ -155,9 +155,16 @@ export function computeCompletion(draft: string, caret: number, ctx: CompletionC
         bot: p.bot === true,
       });
     }
-    for (const r of ctx.roles) {
-      if (r.name === EVERYONE_ROLE_NAME || !r.mentionable) continue;
-      if (q !== '' && !r.name.toLowerCase().startsWith(q)) continue;
+    // Roles: the mentionable ones, or every one for someone who may mention @everyone (the same
+    // permission pings any role). People are trimmed so matching roles and @everyone / @here
+    // still fit under the cap.
+    const roleMatches = ctx.roles.filter(
+      (r) => r.name !== EVERYONE_ROLE_NAME && (r.mentionable || ctx.canMentionEveryone) && (q === '' || r.name.toLowerCase().startsWith(q)),
+    );
+    const specials = ctx.canMentionEveryone ? SPECIALS.filter((s) => q === '' || s.token.startsWith(q)) : [];
+    const userCap = MAX_COMPLETIONS - Math.min(roleMatches.length, 4) - specials.length;
+    if (candidates.length > userCap) candidates.length = Math.max(0, userCap);
+    for (const r of roleMatches.slice(0, MAX_COMPLETIONS - candidates.length - specials.length)) {
       candidates.push({
         kind: 'role',
         key: `role:${r.id}`,
@@ -167,11 +174,8 @@ export function computeCompletion(draft: string, caret: number, ctx: CompletionC
         insertText: `@${r.name} `,
       });
     }
-    if (ctx.canMentionEveryone) {
-      for (const s of SPECIALS) {
-        if (q !== '' && !s.token.startsWith(q)) continue;
-        candidates.push({ kind: 'special', key: `special:${s.token}`, label: `@${s.token}`, sublabel: t(s.sublabelKey), insertText: `@${s.token} ` });
-      }
+    for (const s of specials) {
+      candidates.push({ kind: 'special', key: `special:${s.token}`, label: `@${s.token}`, sublabel: t(s.sublabelKey), insertText: `@${s.token} ` });
     }
   }
   if (candidates.length === 0) return null;

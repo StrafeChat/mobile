@@ -7,7 +7,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'regional-*']
   pull_request:
 
 concurrency:
@@ -74,7 +74,7 @@ jobs:
 
   ios:
     needs: checks
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:

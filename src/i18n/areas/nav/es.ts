@@ -36,4 +36,5 @@ export default {
   viewProfile: 'Ver perfil',
   waiting_one: '{{count}} notificación nueva',
   waiting_other: '{{count}} notificaciones nuevas',
+  themesNoCss: "La app móvil usa los colores del tema. Los temas con su propio CSS se ven completos en la web y en la app de escritorio.",
 };

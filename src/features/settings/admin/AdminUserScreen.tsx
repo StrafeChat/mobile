@@ -16,9 +16,11 @@ import {
   setUserBadges,
   setUserEmail,
   unbanUser,
+  type AccountDeletionResult,
   type RecoveryCodesResult,
   type UserDetail,
 } from '@web/api/instance';
+import { auth } from '@web/stores/auth';
 import { BADGES } from '@web/lib/badges';
 import { confirmDialog } from '@web/stores/confirmDialog';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
@@ -30,6 +32,7 @@ import { SettingsScreen } from '../components/SettingsScreen';
 import { useCopy } from '../hooks/useCopy';
 import { useLocale } from '../hooks/useLocale';
 import { adminReportPath, adminSpacePath } from '../routes';
+import { AdminDeleteSheet, DeletedAccountCard } from './AdminDeleteSheet';
 import { Chip, DurationPicker, adminName, adminTag, adminWhen, useAdminGate } from './shared';
 
 function useUserIdParam(): string {
@@ -56,6 +59,8 @@ export function AdminUserScreen() {
   const [banSeconds, setBanSeconds] = useState(0);
   const [banIps, setBanIps] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleted, setDeleted] = useState<AccountDeletionResult | null>(null);
   const { copy, copied } = useCopy();
 
   const load = useCallback(async () => {
@@ -147,6 +152,13 @@ export function AdminUserScreen() {
       </SettingsScreen>
     );
   }
+  if (deleted) {
+    return (
+      <SettingsScreen title={t('admin.tabs.users')} testID="admin-user-deleted">
+        <DeletedAccountCard result={deleted} />
+      </SettingsScreen>
+    );
+  }
   if (!detail) {
     return (
       <SettingsScreen title={t('admin.tabs.users')}>
@@ -157,6 +169,8 @@ export function AdminUserScreen() {
 
   const u = detail.user;
   const local = !u.home_domain;
+  // The refusals this page can tell by itself; the sheet's preview has the server's word.
+  const deleteRefusal = u.id === auth.user?.id ? 'self' : detail.instance_admin ? 'admin' : null;
 
   return (
     <SettingsScreen title={adminName(u)} subtitle={adminTag(u)} error={error} onDismissError={() => setError('')} refreshing={false} onRefresh={() => void load()} testID="admin-user">
@@ -361,6 +375,33 @@ export function AdminUserScreen() {
           ))
         )}
       </ListSection>
+
+      {local ? (
+        <ListSection
+          title={t('admin.users.dangerZone')}
+          footer={deleteRefusal ? t(`admin.users.deleteRefused.${deleteRefusal}`) : t(u.bot ? 'admin.users.deleteBotHint' : 'admin.users.deleteAccountHint')}
+        >
+          <SettingItem
+            icon={u.bot ? 'robot' : 'user-xmark'}
+            title={t(u.bot ? 'admin.users.deleteBot' : 'admin.users.deleteAccount')}
+            destructive
+            disabled={!!deleteRefusal}
+            onPress={() => setDeleteOpen(true)}
+            testID="admin-user-delete"
+          />
+        </ListSection>
+      ) : null}
+
+      <AdminDeleteSheet
+        open={deleteOpen}
+        user={u}
+        banned={!!detail.ban}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={(result) => {
+          setDeleteOpen(false);
+          setDeleted(result);
+        }}
+      />
 
       <TextPromptSheet
         open={banOpen}

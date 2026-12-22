@@ -1,5 +1,5 @@
 /**
- * Game activity ("Playing X") as the app shows it. Display only: the phone never detects or
+ * Game activity ("Playing X") and music ("Listening to X") as the app shows them. Display only: the phone never detects or
  * reports a game - that is the desktop shell's (the web's stores/activity.ts, started only from
  * desktop/boot, which the app replaces with an inert module; desktop/native's gamesAvailable()
  * answers false here).
@@ -11,18 +11,28 @@
  * - only while the person is online, idle or dnd: offline and invisible never show one;
  * - on one-line rows (member list, PM list, friends, the PM header) a custom status beats it;
  *   the profile sheet and the full profile show it as its own card, with how long;
+ * - a song comes after a game on those lines (one line, one thing); the profile shows both;
  * - the name is someone else's text, shown as plain text: never linkified, never markdown,
  *   emoji or mentions.
  */
 import { batch, untrack } from 'solid-js';
-import { activityOf, dropActivity, isPresentStatus, presence, type Activity, type UserPresence } from '@web/stores/presence';
+import {
+  activityOf,
+  dropActivity,
+  isPresentStatus,
+  listeningOf,
+  presence,
+  type Activity,
+  type ListeningActivity,
+  type UserPresence,
+} from '@web/stores/presence';
 import { relationshipType, RelType } from '@web/stores/relationships';
 import { auth } from '@web/stores/auth';
 import { formatActivityDuration } from '@web/lib/activity';
 import { currentLanguage, t } from '@web/i18n/t';
 import { deepEqual, useDerived } from './derived';
 
-export type { Activity };
+export type { Activity, ListeningActivity };
 
 /** A plain copy of an activity (never a store proxy), or undefined. */
 export function plainActivity(a: Activity | null | undefined): Activity | undefined {
@@ -51,6 +61,21 @@ export function useActivity(userId: string | null | undefined): Activity | undef
   return useDerived(`activity:${userId ?? ''}`, () => activityFor(userId), deepEqual);
 }
 
+/** A plain copy of a song (never a store proxy), or undefined. */
+export function plainListening(s: ListeningActivity | null | undefined): ListeningActivity | undefined {
+  return s ? { ...s } : undefined;
+}
+
+/** What the user is listening to, while they are around (the web's listeningOf), as plain data. */
+export function listeningFor(userId: string | null | undefined): ListeningActivity | undefined {
+  return userId ? plainListening(listeningOf(userId)) : undefined;
+}
+
+/** Re-renders when that user's song starts, changes or ends, or they go offline/invisible. */
+export function useListening(userId: string | null | undefined): ListeningActivity | undefined {
+  return useDerived(`listening:${userId ?? ''}`, () => listeningFor(userId), deepEqual);
+}
+
 /** Stands in for the name while a sentence is translated (SentenceWithName's slot). */
 const NAME_SLOT = '\u0000';
 
@@ -61,8 +86,16 @@ const NAME_SLOT = '\u0000';
  * its place, so nothing in it (a `{{...}}`, a `$t(...)`) is ever read as anything but text.
  */
 export function playingLabel(name: string): string {
-  const s = t('activity.playing', { name: NAME_SLOT });
-  return s.includes(NAME_SLOT) ? s.split(NAME_SLOT).join(name) : `${s} ${name}`;
+  return aroundName(t('activity.playing', { name: NAME_SLOT }), name);
+}
+
+/** "Listening to <title>", put together the same way. */
+export function listeningLabel(name: string): string {
+  return aroundName(t('activity.listening', { name: NAME_SLOT }), name);
+}
+
+function aroundName(sentence: string, name: string): string {
+  return sentence.includes(NAME_SLOT) ? sentence.split(NAME_SLOT).join(name) : `${sentence} ${name}`;
 }
 
 /**
@@ -84,7 +117,7 @@ const PDI = String.fromCodePoint(0x2069);
 /**
  * The line under a PM's other person (the conversation header, its info sheet), from their
  * entry in the presence store (presenceOf): while they are around, their custom status, else
- * what they are playing; otherwise - and when they are offline or invisible - the status label.
+ * what they are playing, else listening to; otherwise - and when they are offline or invisible - the status label.
  * Drawn as one plain string, so the game's name is isolated in it: a right-to-left name cannot
  * reorder the words around it.
  */
@@ -93,12 +126,13 @@ export function pmStatusLine(p: UserPresence, statusLabel: (status: UserPresence
     if (p.custom_status) return p.custom_status;
     const game = p.activities?.[0]?.name;
     if (game) return playingLabel(`${FSI}${game}${PDI}`);
+    if (p.listening) return listeningLabel(`${FSI}${p.listening.name}${PDI}`);
   }
   return statusLabel(p.status);
 }
 
 /**
- * After the socket comes back (READY): drop every game known only through a member list or a
+ * After the socket comes back (READY): drop every game and song known only through a member list or a
  * PRESENCE_UPDATE. One that ended while the socket was down sends no event, and member lists are
  * only marked stale on reconnect, not refetched - the web keeps those games until the list's next
  * load, which on the phone (it reconnects on nearly every resume) left an ended game ticking for
@@ -110,7 +144,8 @@ export function dropActivitiesAfterReconnect(): void {
     const self = auth.user?.id;
     batch(() => {
       for (const id of Object.keys(presence.byUser)) {
-        if (id === self || presence.byUser[id]?.activities === undefined) continue;
+        const p = presence.byUser[id];
+        if (id === self || (p?.activities === undefined && p?.listening === undefined)) continue;
         if (relationshipType(id) === RelType.Friend) continue;
         dropActivity(id);
       }

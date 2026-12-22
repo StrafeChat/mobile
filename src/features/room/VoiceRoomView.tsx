@@ -6,10 +6,11 @@
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
-import { useInstance, useIsConnectedTo, useIsSpeaking, useVoiceOccupants, type RoomInfo, type VoiceOccupant } from '@/data';
+import { useInstance, useIsConnectedTo, useIsSpeaking, useVoiceChatUnread, useVoiceOccupants, type RoomInfo, type VoiceOccupant } from '@/data';
 import { joinVoiceFromUi, openCallScreen } from '@/features/voice';
 import { useTheme } from '@/theme';
 import { Avatar, Button, EmptyState, Header, Icon, ListRow, ListSection, Text, withAlpha } from '@/ui';
+import { openVoiceChat } from './navigation';
 import { showUserProfile } from './profile/present';
 
 function OccupantRow({ occupant: o, roomId, spaceId }: { occupant: VoiceOccupant; roomId: string; spaceId: string | null }) {
@@ -45,9 +46,22 @@ export function VoiceRoomView({ info, onBack, onOpenInfo }: { info: RoomInfo; on
   const instance = useInstance();
   const connected = useIsConnectedTo(info.id);
   const occupants = useVoiceOccupants(info.id, info.spaceId ?? null);
+  const chatUnread = useVoiceChatUnread(info.spaceId, info.id);
+  const spaceId = info.spaceId;
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <Header title={info.name} leadingIcon="volume-high" onBack={onBack} onTitlePress={onOpenInfo} subtitle={occupants.length ? t('voice.participants', { count: occupants.length }) : undefined} />
+      <Header
+        title={info.name}
+        leadingIcon="volume-high"
+        onBack={onBack}
+        onTitlePress={onOpenInfo}
+        subtitle={occupants.length ? t('voice.participants', { count: occupants.length }) : undefined}
+        actions={
+          spaceId
+            ? [{ icon: 'message', label: t('mobile.voice.openChat'), badge: chatUnread, onPress: () => openVoiceChat(info.id, spaceId), testID: 'voice-room-chat' }]
+            : undefined
+        }
+      />
       {!instance.voiceEnabled ? (
         <EmptyState icon="volume-xmark" body={t('space.voiceUnsupported')} size="page" />
       ) : (

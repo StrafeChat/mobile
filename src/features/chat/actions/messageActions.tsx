@@ -3,7 +3,7 @@
  * Discord-mobile style: a strip of quick reactions on top (recent first, then defaults, and
  * "+" for the full picker), then the actions in the web's order with its gates
  * (src/data messageActions): Add reaction, Copy text, Copy message ID, Copy message link, Reply,
- * Publish (an announcement room's message), Create thread, Pin / Unpin, Block from this bridge, Report, Edit, Delete. System messages
+ * Forward, Publish (an announcement room's message), Create thread, Pin / Unpin, Block from this bridge, Report, Edit, Delete. System messages
  * have no sheet.
  *
  * A webhook's or bridged message (the web's rules): never your own, so no Edit; Report names
@@ -41,7 +41,8 @@ import { confirmDeleteMessage } from './DeleteMessageSheet';
 // The room area owns the create-thread form (from a message and from the thread browser).
 // Its presenters module directly, not '@/features/room': that index pulls RoomView, which
 // imports this area back.
-import { openCreateThread } from '@/features/room/presenters';
+import { openCreateThread, openForward } from '@/features/room/presenters';
+import { canForward } from '@/features/room/forward/forwardModel';
 
 export interface MessageActionContext {
   roomId: string;
@@ -54,6 +55,7 @@ const ICONS: Record<MessageAction, string> = {
   copyId: 'hashtag',
   copyLink: 'link',
   reply: 'reply',
+  forward: 'share',
   publish: 'bullhorn',
   createThread: 'comments',
   pin: 'thumbtack',
@@ -76,6 +78,8 @@ function labelOf(action: MessageAction): string {
       return t('messages.actions.copyLink');
     case 'reply':
       return t('messages.actions.reply');
+    case 'forward':
+      return t('forward.action');
     case 'publish':
       return t('announcements.publish');
     case 'createThread':
@@ -103,7 +107,7 @@ export function actionsFor(
   >,
   uid: string | null | undefined,
   gates: RoomGates,
-  extra: { canBlockBridged?: boolean; announcement?: boolean } = {},
+  extra: { canBlockBridged?: boolean; announcement?: boolean; canForward?: boolean } = {},
 ): MessageAction[] {
   const all = messageActions(msg, uid, gates, extra);
   if (msg.pending || msg.id.startsWith('temp-')) return all.filter((a) => a === 'copyText' || a === 'copyId');
@@ -133,6 +137,9 @@ function run(action: MessageAction, msg: DecryptedMessage, ctx: MessageActionCon
       return;
     case 'reply':
       startReply(roomId, msg.id);
+      return;
+    case 'forward':
+      openForward({ message: msg, spaceId });
       return;
     case 'publish':
       // Sent to every room following this one; MESSAGE_UPDATE brings the published flag back.
@@ -218,7 +225,7 @@ function reportMasked(msg: DecryptedMessage, ctx: MessageActionContext): void {
 /** The sheet's entries for a message, in order; [] for system messages. */
 export function messageActionItems(msg: DecryptedMessage, ctx: MessageActionContext, gates: RoomGates): ActionItem[] {
   const announcement = !!ctx.spaceId && spaces.spaceRoomsBySpaceId[ctx.spaceId]?.find((r) => r.id === ctx.roomId)?.announcement === true;
-  const extra = { ...(msg.webhook_id ? { canBlockBridged: canBlockBridged(ctx.spaceId, ctx.roomId) } : {}), announcement };
+  const extra = { ...(msg.webhook_id ? { canBlockBridged: canBlockBridged(ctx.spaceId, ctx.roomId) } : {}), announcement, canForward: canForward(msg) };
   return actionsFor(msg, auth.user?.id, gates, extra).map((a) => ({
     key: a,
     label: labelOf(a),

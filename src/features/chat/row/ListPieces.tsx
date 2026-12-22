@@ -4,7 +4,7 @@
  * either end of the loaded window while more exists that way).
  */
 import { memo, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '@web/i18n/t';
 import { auth } from '@web/stores/auth';
 import { getMessage, type Message } from '@web/api/messages';
@@ -71,6 +71,30 @@ export const E2eeDivider = memo(function E2eeDivider({ encrypted }: { encrypted:
         <Text variant="caption">{encrypted ? t('messages.nowEncrypted') : t('messages.noLongerEncrypted')}</Text>
       </View>
       <Rule color={theme.colors.border} />
+    </View>
+  );
+});
+
+/** A run of messages from people the reader blocked, collapsed into one line that opens them. */
+export const BlockedRunRow = memo(function BlockedRunRow({ count, shown, onToggle }: { count: number; shown: boolean; onToggle: () => void }) {
+  return (
+    <View style={styles.blockedRun}>
+      <Icon name="ban" size={11} tone="muted" />
+      <Text variant="caption" style={styles.flexShrink}>
+        {t('messages.blockedMessages', { count })}
+      </Text>
+      <Text variant="caption">·</Text>
+      <Pressable
+        onPress={onToggle}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }}
+        testID="blocked-run-toggle"
+      >
+        <Text variant="caption" weight="semibold" tone="default">
+          {shown ? t('messages.blockedHide') : t('messages.blockedShow')}
+        </Text>
+      </Pressable>
     </View>
   );
 });
@@ -255,4 +279,5 @@ const styles = StyleSheet.create({
   starter: { marginTop: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 10, maxWidth: 448 },
   e2eePill: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth },
   flexShrink: { flexShrink: 1 },
+  blockedRun: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: ROW_PAD_X, paddingVertical: 6 },
 });

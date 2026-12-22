@@ -150,6 +150,39 @@ describe('CallScreen', () => {
     expect(screen.getByText('No one is here yet. Join to start talking.')).toBeTruthy();
   });
 
+  test("a voice room's chat button opens its text chat over the call", async () => {
+    await act(async () => {
+      setVoice('byRoom', { v1: [st('me')] });
+      connect('v1', 's1', { keyed: ['me.s-me'] });
+    });
+    await render(
+      <UiProvider>
+        <CallScreen />
+      </UiProvider>,
+    );
+    fireEvent.press(screen.getByTestId('voice-call-chat'));
+    expect(router.push).toHaveBeenCalledWith('/voice-chat/v1?spaceId=s1');
+  });
+
+  test('a camera turned off (muted, still published) goes back to the avatar', async () => {
+    await act(async () => {
+      setVoice('byRoom', { v1: [st('me'), st('b', { self_video: true })] });
+      connect('v1', 's1', { keyed: ['me.s-me', 'b.s-b'] });
+      setVoice('media', { b: { camera: 'TR_b' } });
+    });
+    await render(
+      <UiProvider>
+        <CallScreen />
+      </UiProvider>,
+    );
+    await layoutStage();
+    expect(screen.getByTestId('voice-video-TR_b')).toBeTruthy();
+    await act(async () => store.__setTrackMuted('TR_b', true));
+    expect(screen.queryByTestId('voice-video-TR_b')).toBeNull();
+    await act(async () => store.__setTrackMuted('TR_b', false));
+    expect(screen.getByTestId('voice-video-TR_b')).toBeTruthy();
+  });
+
   test('connected: tiles, the key-wait banner, spotlight on tap, controls, and leaving closes it', async () => {
     await act(async () => {
       setVoice('byRoom', { v1: [st('me'), st('b', { self_mute: true }), st('c', { mute: true })] });

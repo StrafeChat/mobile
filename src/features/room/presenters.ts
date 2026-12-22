@@ -5,6 +5,7 @@
  * and any area can call the open functions. A room's notification settings are the settings
  * area's Notifications page; openRoomNotifySheet is the one way there from a conversation.
  */
+import type { DecryptedMessage } from '@web/stores/messages';
 import { openRoomSettings } from '@/features/settings';
 import { createExternalStore } from '@/ui';
 
@@ -78,6 +79,48 @@ export function openCreatePost(request: CreatePostRequest): void {
 
 export function closeCreatePost(): void {
   createPostStore.set(null);
+}
+
+// ---- forward a message ---------------------------------------------------------------------------
+
+export interface ForwardRequest {
+  message: DecryptedMessage;
+  /** The space of the room it is in, when it is a space room. */
+  spaceId: string | null;
+}
+
+export const forwardStore = createExternalStore<(ForwardRequest & { id: number }) | null>(null);
+
+let forwardSeq = 0;
+
+/** Discord's forward picker, from a message's actions. */
+export function openForward(request: ForwardRequest): void {
+  forwardStore.set({ ...request, id: ++forwardSeq });
+}
+
+export function closeForward(): void {
+  forwardStore.set(null);
+}
+
+// ---- follow an announcement room ------------------------------------------------------------------
+
+export interface FollowRoomRequest {
+  roomId: string;
+  roomName: string;
+  spaceName: string;
+}
+
+export const followRoomStore = createExternalStore<(FollowRoomRequest & { id: number }) | null>(null);
+
+let followSeq = 0;
+
+/** Pick the room an announcement room's published messages are posted into. */
+export function openFollowRoom(request: FollowRoomRequest): void {
+  followRoomStore.set({ ...request, id: ++followSeq });
+}
+
+export function closeFollowRoom(): void {
+  followRoomStore.set(null);
 }
 
 // ---- a members list over a pushed screen -------------------------------------------------------

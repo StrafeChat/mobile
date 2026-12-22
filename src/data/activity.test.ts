@@ -14,7 +14,7 @@ import { initPresenceHandler, presence, setPresence, setUserPresence, type UserP
 import { RelType, hydrateRelationshipsFromReady } from '@web/stores/relationships';
 import type { Relationship } from '@web/api/relationships';
 import { ME, group, member, pm, resetStores, user } from './testing/fixtures';
-import { activityElapsedLabel, activityFor, dropActivitiesAfterReconnect, plainActivity, pmStatusLine, playingLabel } from './activity';
+import { activityElapsedLabel, activityFor, dropActivitiesAfterReconnect, listeningFor, plainActivity, pmStatusLine, playingLabel } from './activity';
 import { memberRowView } from './members';
 import { pmRowView } from './rooms';
 import { presenceOf } from './users';
@@ -234,6 +234,36 @@ describe('after a reconnect', () => {
     expect(activityFor('f')?.name).toBe('Celeste');
     expect(presence.byUser[ME]?.activities?.[0]?.name).toBe('Outer Wilds');
     // The status itself stays; only the game goes until a list or PRESENCE_UPDATE brings it back.
+    expect(presence.byUser.co?.status).toBe('online');
+  });
+});
+
+describe('what someone is listening to', () => {
+  const SONG = { name: 'Alright', artist: 'Kendrick Lamar' } as unknown as NonNullable<UserPresence['listening']>;
+  const label = (s: string) => `status:${s}`;
+
+  test('only while they are around, as a plain copy', () => {
+    setPresence('byUser', 'a', { status: 'online', listening: SONG });
+    expect(listeningFor('a')).toEqual(SONG);
+    setPresence('byUser', 'a', 'status', 'offline');
+    expect(listeningFor('a')).toBeUndefined();
+    expect(listeningFor(null)).toBeUndefined();
+  });
+
+  test('on the header line it comes after a custom status and a game', () => {
+    expect(pmStatusLine({ status: 'online', listening: SONG }, label)).toContain('Listening to');
+    expect(pmStatusLine({ status: 'online', listening: SONG }, label)).toContain('Alright');
+    expect(pmStatusLine({ status: 'online', activities: [HADES], listening: SONG }, label)).toContain('Hades');
+    expect(pmStatusLine({ status: 'online', custom_status: 'hi', listening: SONG }, label)).toBe('hi');
+    expect(pmStatusLine({ status: 'offline', listening: SONG }, label)).toBe('status:offline');
+  });
+
+  test('on a friend row, and dropped after a reconnect like a game', () => {
+    const r: Relationship = { id: '1', type: RelType.Friend, user: user('1') };
+    expect(friendLine(r, { status: 'online', listening: SONG }, 'u1')).toMatchObject({ listening: 'Alright' });
+    setPresence('byUser', 'co', { status: 'online', listening: SONG });
+    dropActivitiesAfterReconnect();
+    expect(listeningFor('co')).toBeUndefined();
     expect(presence.byUser.co?.status).toBe('online');
   });
 });

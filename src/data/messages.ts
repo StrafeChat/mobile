@@ -43,6 +43,7 @@ import { snapshot, useSolid } from '@/bridge/solid';
 import { deepEqual, sameArray, useDerived } from './derived';
 import { useSolidScope } from './scope';
 import { buildMessageList, stableRowKeys, type MessageListModel } from './messageListModel';
+import { shownBlockedRuns } from './blockedRuns';
 import { findSpaceRoom, spaceIdOfRoom } from './rooms';
 import { isSnowflakeId } from './constants';
 
@@ -242,16 +243,21 @@ export function useMessageList(roomId: string, entry: EntrySnapshot, opts: { inv
         ...(m.pending ? { pending: true } : {}),
         ...(m.mention_everyone ? { mention_everyone: true } : {}),
         ...(m.mentions?.length ? { mentions: [...m.mentions] } : {}),
+        ...(m.mention_roles?.length ? { mention_roles: [...m.mention_roles] } : {}),
         ...(m.webhook_id ? { authorKey: messageAuthorKey(m) } : {}),
       }));
       const currentUserId = auth.user?.id ?? null;
+      const spaceId = spaceIdOfRoom(roomId);
+      const heldRoleIds = spaceId ? spaceMembers.bySpaceId[spaceId]?.find((p) => p.id === currentUserId)?.roles : undefined;
       const model = buildMessageList({
         messages: mapped,
         // A sent message keeps its optimistic row's key, so the row isn't remounted when the
         // server's copy replaces it (no flicker, images and playing clips survive).
         rowKeys: stableRowKeys(roomId, mapped, currentUserId),
         currentUserId,
+        ...(heldRoleIds?.length ? { heldRoleIds: [...heldRoleIds] } : {}),
         isBlocked: (id) => blocked.has(id),
+        shownBlockedRuns: shownBlockedRuns(roomId),
         lastReadMessageId: entry.lastReadMessageId,
         maxMessageIdWhenEntered: entry.maxMessageIdWhenEntered,
         // Until the session has hydrated the entry cursor is null, which reads as "everything

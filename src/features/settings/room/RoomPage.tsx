@@ -16,13 +16,15 @@ import { SettingItem } from '../components/rows';
 import { SettingsScreen, type SettingsScreenProps } from '../components/SettingsScreen';
 import { useLocale } from '../hooks/useLocale';
 import { roomSettingsPath, type RoomSettingsPageId } from '../routes';
-import { ROOM_TYPE_SECTION, roomLabel, roomPages, useRoomIdParam, useRoomSettings, type RoomSettingsData } from './useRoomSettings';
+import { ROOM_TYPE_SECTION, roomLabel, roomPages, useRoomIdParam, useRoomIntegrations, useRoomSettings, type RoomSettingsData } from './useRoomSettings';
 
 const PAGE_ICON: Record<RoomSettingsPageId, string> = {
   general: 'sliders',
+  forum: 'comments',
   encryption: 'lock',
   voice: 'volume-high',
   permissions: 'shield-halved',
+  integrations: 'plug',
   notifications: 'bell',
 };
 
@@ -50,7 +52,8 @@ export function RoomPage({ page, children, ...screen }: RoomPageProps) {
   const hydrated = useSpacesHydrated();
   const info = useRoomInfo(roomId);
   const [error, setError] = useState('');
-  const available = roomPages(data.room);
+  const integrations = useRoomIntegrations(data);
+  const available = roomPages(data.room, { integrations });
 
   let body: ReactNode;
   if (!data.room && !info) {
@@ -93,6 +96,7 @@ export function RoomSettingsHomeScreen() {
   const data = useRoomSettings(roomId);
   const info = useRoomInfo(roomId);
   const hydrated = useSpacesHydrated();
+  const integrations = useRoomIntegrations(data);
   const room = data.room;
   const section = room?.type === ROOM_TYPE_SECTION;
   const label = room ? roomLabel(room) : (info?.name ?? '');
@@ -114,7 +118,7 @@ export function RoomSettingsHomeScreen() {
         </Text>
       </View>
       <ListSection>
-        {roomPages(room).map((p) => (
+        {roomPages(room, { integrations }).map((p) => (
           <SettingItem
             key={p}
             icon={PAGE_ICON[p]}

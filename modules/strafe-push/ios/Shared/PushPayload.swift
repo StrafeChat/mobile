@@ -119,7 +119,8 @@ struct PushPayload: Decodable, Equatable {
     switch kind {
     case .message: return roomId != nil && author != nil
     case .call: return roomId != nil && author != nil
-    case .read, .callEnd: return roomId != nil
+    case .read: return roomId != nil && messageId.map(PushReadCleanup.validID) == true
+    case .callEnd: return roomId != nil
     case .test: return true
     }
   }

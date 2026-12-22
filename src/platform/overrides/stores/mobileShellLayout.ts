@@ -34,6 +34,10 @@ const MD_PX = 768;
 export const [isMdViewport, setIsMdViewport] = createSignal(Dimensions.get('window').width >= MD_PX);
 Dimensions.addEventListener('change', ({ window }) => setIsMdViewport(window.width >= MD_PX));
 
+/** The web's member list beside the chat or over it. The native shell lays out its own. */
+export const SIDE_AREA_QUERY = '(min-width: 1024px)';
+export const [hasSideArea, setHasSideArea] = createSignal(Dimensions.get('window').width >= 1024);
+
 export const mobilePanel = shell.panel;
 export const setMobilePanel = setShellPanel;
 export const mobileTab = shell.tab;

@@ -84,6 +84,9 @@ jest.mock('@web/stores/voice', () => {
     speaking: {},
     media: {},
     focus: null,
+    streamVolumes: {},
+    streamMuted: {},
+    unwatched: {},
     userVolumes: {},
     localMuted: {},
     micLevel: -100,
@@ -96,8 +99,12 @@ jest.mock('@web/stores/voice', () => {
     }
   }
   const settings = () => require('@web/stores/voiceSettings').voiceSettings;
+  // Sids whose sender has muted them (a camera turned off): trackFor answers undefined.
+  const [mutedSids, setMutedSids] = createStore({} as Record<string, boolean>);
   return {
     __idleSession: idle,
+    __setTrackMuted: (sid: string, muted: boolean) => setMutedSids(sid, muted),
+    trackFor: (sid: string | undefined) => (sid && !mutedSids[sid] ? { sid } : undefined),
     voice,
     setVoice,
     CallEncryptionUnsupportedError,
@@ -168,7 +175,11 @@ jest.mock('@/platform/voice', () => {
     showAudioRoutePicker: jest.fn(async () => undefined),
     toggleSpeakerphone: jest.fn(async () => undefined),
     setSpeakerphone: jest.fn(async () => undefined),
-    VoiceVideo: () => null,
+    VoiceVideo: ({ sid }: { sid: string }) => {
+      const { createElement } = require('react');
+      const { View } = require('react-native');
+      return createElement(View, { testID: `voice-video-${sid}` });
+    },
   };
 });
 

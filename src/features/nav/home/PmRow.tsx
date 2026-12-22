@@ -7,7 +7,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '@web/i18n/t';
-import { playingLabel, usePmRow } from '@/data';
+import { listeningLabel, playingLabel, usePmRow } from '@/data';
 import { openRoom } from '@/shell/state';
 import { useTheme } from '@/theme';
 import { Avatar, Badge, BotTag, Icon, OfficialTag, SentenceWithName, Text, Touchable, UserAvatar, useLongPressActions, withAlpha } from '@/ui';
@@ -28,7 +28,7 @@ export const PmRow = memo(function PmRow({ roomId, active, onScreen }: { roomId:
   const loud = unread && !row.muted;
   const label = [
     row.name,
-    row.subtitle ?? (row.playing ? playingLabel(row.playing) : null),
+    row.subtitle ?? (row.playing ? playingLabel(row.playing) : row.listening ? listeningLabel(row.listening) : null),
     row.muted ? t('room.notify.muted') : null,
     unread ? t('mobile.notifications.unread', { count: row.unread }) : null,
   ]
@@ -77,6 +77,8 @@ export const PmRow = memo(function PmRow({ roomId, active, onScreen }: { roomId:
           </Text>
         ) : row.playing ? (
           <SentenceWithName sentence={playingLabel} name={row.playing} />
+        ) : row.listening ? (
+          <SentenceWithName sentence={listeningLabel} name={row.listening} />
         ) : null}
       </View>
       {loud ? <Badge count={row.unread} tone="primary" /> : null}

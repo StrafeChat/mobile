@@ -12,7 +12,17 @@ import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import { reloadApp } from '../../reload';
 import { showLocalNotification } from '../../notifications';
-import type { GameActivity, GameRow, GamesState, RunningProgram } from '@web-original/desktop/native';
+import type {
+  GameActivity,
+  GameRow,
+  GamesState,
+  GlobalShortcut,
+  GlobalShortcutsInfo,
+  GlobalShortcutsResult,
+  ListeningTrack,
+  MusicState,
+  RunningProgram,
+} from '@web-original/desktop/native';
 import type { AppBadgeState } from '@web/lib/appBadge';
 
 export type { ScreenSource } from '@web-original/desktop/electronBridge';
@@ -247,6 +257,40 @@ export function gamesRemove(_key: string): Promise<void> {
 
 /** Never calls back: nothing on a phone detects a game. */
 export function onActivityChanged(_cb: (activity: GameActivity | null) => void): Promise<() => void> {
+  return Promise.resolve(() => undefined);
+}
+
+// ---- media (listening) and global shortcuts --------------------------------------------------
+
+// Both are read from the desktop: a phone only shows the songs other people's desktops report,
+// and has no keys pressed outside the app. Every caller asks these first.
+export type { GlobalShortcut, GlobalShortcutsInfo, GlobalShortcutsMode, GlobalShortcutsResult, ListeningTrack, MusicState } from '@web-original/desktop/native';
+
+export function musicAvailable(): Promise<boolean> {
+  return Promise.resolve(false);
+}
+
+export function musicGetState(): Promise<MusicState> {
+  return Promise.resolve({ share: false, account: null, current: null });
+}
+
+export function musicSetShare(_on: boolean, _account: string): Promise<void> {
+  return Promise.reject(new Error(NO_GAMES));
+}
+
+export function onListeningChanged(_cb: (track: ListeningTrack | null) => void): Promise<() => void> {
+  return Promise.resolve(() => undefined);
+}
+
+export function globalShortcutsInfo(): Promise<GlobalShortcutsInfo | null> {
+  return Promise.resolve(null);
+}
+
+export function setShellShortcuts(_shortcuts: GlobalShortcut[]): Promise<GlobalShortcutsResult> {
+  return Promise.resolve({ failed: [], denied: false });
+}
+
+export function onShellShortcut(_cb: (id: string, down: boolean) => void): Promise<() => void> {
   return Promise.resolve(() => undefined);
 }
 

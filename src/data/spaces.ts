@@ -9,6 +9,7 @@
  */
 import { useEffect } from 'react';
 import { spaces, spaceRoles, ensureSpaceRoles, ensureSpaceRooms } from '@web/stores/spaces';
+import { orderSpacesByPreference } from '@web/stores/spaceOrder';
 import type { Space, SpaceRole, SpaceRoom } from '@web/api/spaces';
 import { rooms, isNotesRoom, sortRoomsByLastMessage } from '@web/stores/rooms';
 import { readState, getUnreadCountForDisplay } from '@web/stores/readState';
@@ -187,9 +188,10 @@ export function mySpaceMember(spaceId: string): ({ id: string; roles?: string[];
 
 // ---- hooks ----------------------------------------------------------------------------------------
 
-/** Rail order. Re-renders only when a space is added, removed or reordered. */
+/** The spaces in the person's own order (folders aside: useRailEntries). Re-renders only when a
+ * space is added, removed or reordered. */
 export function useSpaceIds(): string[] {
-  return useDerived('spaceIds', () => spaces.spaces.map((s) => s.id), sameArray);
+  return useDerived('spaceIds', () => orderSpacesByPreference(spaces.spaces as Space[]).map((s) => s.id), sameArray);
 }
 
 export type SpaceView = Omit<Space, 'roles'> & { initials: string };

@@ -1,11 +1,12 @@
 /**
  * Discover's client-side filtering (DiscoverPage): the search matches tagline, tags, a space's
- * name and description, and a bot's name, description, username and display name,
+ * name and description, a bot's name, description, username and display name, and a theme's name
+ * and author,
  * case-insensitively; "This instance" hides listings federated in from elsewhere.
  */
 import type { DiscoverEntry } from '@web/api/discover';
 
-export type DiscoverTab = 'spaces' | 'bots';
+export type DiscoverTab = 'spaces' | 'bots' | 'themes';
 export type DiscoverScope = 'all' | 'local';
 
 export function matchesDiscover(e: DiscoverEntry, query: string): boolean {
@@ -20,6 +21,9 @@ export function matchesDiscover(e: DiscoverEntry, query: string): boolean {
     e.bot?.description,
     e.bot?.bot?.username,
     e.bot?.bot?.display_name,
+    e.theme?.name,
+    e.theme?.author?.username,
+    e.theme?.author?.display_name,
   ];
   return hay.some((h) => !!h && h.toLowerCase().includes(q));
 }

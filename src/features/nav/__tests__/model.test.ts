@@ -214,8 +214,15 @@ describe('small helpers', () => {
   });
 
   test('the rail: home, unread PMs, divider, spaces, divider, add, discover', () => {
-    expect(railItems(['p1'], ['s1', 's2']).map((i) => i.kind)).toEqual(['home', 'dm', 'divider', 'space', 'space', 'divider', 'add', 'discover']);
+    expect(railItems(['p1'], [{ kind: 'space', id: 's1' }, { kind: 'space', id: 's2' }]).map((i) => i.kind)).toEqual(['home', 'dm', 'divider', 'space', 'space', 'divider', 'add', 'discover']);
     expect(railItems([], []).map((i) => i.kind)).toEqual(['home', 'divider', 'add', 'discover']);
+  });
+
+  test('a folder and, while it is open, the spaces in it', () => {
+    const folder = { kind: 'folder' as const, id: 'f1', name: 'Work', color: '#123456', icon: 'fa-solid fa-folder', useSpaceIcons: false, collapsed: false, spaceIds: ['s1', 's2'] };
+    const spacesOf = (collapsed: boolean) => railItems([], [{ ...folder, collapsed }, { kind: 'space', id: 's3' }]).flatMap((i) => (i.kind === 'space' ? [[i.spaceId, i.folder?.last]] : []));
+    expect(spacesOf(false)).toEqual([['s1', false], ['s2', true], ['s3', undefined]]);
+    expect(spacesOf(true)).toEqual([['s3', undefined]]);
   });
 
   test("only the open room's own space leaves it out of its badges", () => {

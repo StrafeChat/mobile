@@ -213,4 +213,6 @@ export default {
     loadFailed: 'Could not load your profile in this space',
     editMain: 'Edit main profile',
   },
+  webhooksTitle: "Webhooks",
+  connectionsReturn: "The sign-in opens in the browser. Come back here when it is done.",
 };

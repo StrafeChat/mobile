@@ -14,7 +14,8 @@ export type NavSheet =
   | { kind: 'createGroup' }
   | { kind: 'addPeople'; roomId: string }
   | { kind: 'addFriend' }
-  | { kind: 'customStatus' };
+  | { kind: 'customStatus' }
+  | { kind: 'folder'; folderId: string };
 
 export const navSheetStore = createExternalStore<NavSheet | null>(null);
 
@@ -38,6 +39,11 @@ export function openCreateRoomSheet(spaceId: string, parentSectionId: string | n
 
 export function openCreateSectionSheet(spaceId: string): void {
   openNavSheet({ kind: 'createSection', spaceId });
+}
+
+/** A rail folder's name, icon, colour and spaces. */
+export function openFolderSheet(folderId: string): void {
+  openNavSheet({ kind: 'folder', folderId });
 }
 
 /** Start a group PM with friends. */

@@ -13,7 +13,7 @@
  * - "Leaving Strafe" for external links (stores/externalLink);
  * - a space's "Bridge privacy" choice (the web's stores/bridgeConsentDialog);
  * - the room area's own sheets: create thread, members over a pushed screen, the one-line
- *   text prompt (notification settings are the settings area's page) and "Change Nickname"
+ *   text prompt, forwarding a message and following an announcement room (notification settings are the settings area's page) and "Change Nickname"
  *   (nicknameSheet - the web's NicknameDialog).
  *
  * Mount once, inside the UI provider (bottom sheets) and the router.
@@ -35,6 +35,8 @@ import { WebhookCardSheetHost } from './profile/WebhookCardSheet';
 import { SpaceBridgeConsentSheetHost } from './bridges/BridgeUi';
 import { ReportSheetHost } from './report/ReportSheetHost';
 import { CreateThreadSheetHost } from './threads/CreateThreadSheet';
+import { ForwardSheetHost } from './forward/ForwardSheet';
+import { FollowRoomSheetHost } from './forward/FollowSheet';
 import { CreatePostSheetHost } from './forum/CreatePostSheet';
 
 /** stores/userProfileFullModal -> the full profile screen (which reads the hand-over). */
@@ -76,6 +78,8 @@ export function RoomHosts() {
       <ReportSheetHost />
       <CreateThreadSheetHost />
       <CreatePostSheetHost />
+      <ForwardSheetHost />
+      <FollowRoomSheetHost />
       <MembersSheetHost />
       <TextPromptHost />
       <NicknameSheetHost />

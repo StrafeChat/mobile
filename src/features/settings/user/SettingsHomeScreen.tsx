@@ -12,6 +12,8 @@ import * as Application from 'expo-application';
 import { t } from '@web/i18n/t';
 import { getInstanceCapabilities } from '@web/api/instance';
 import { confirmDialog } from '@web/stores/confirmDialog';
+import { stargate } from '@web/stores/stargate';
+import { useSolid } from '@/bridge/solid';
 import { useHandle, useMe } from '@/data';
 import { signOut } from '@/platform/session';
 import { ListSection, SearchInput, Text, UserAvatar } from '@/ui';
@@ -33,6 +35,7 @@ export function SettingsHomeScreen() {
   useLocale();
   const me = useMe();
   const handle = useHandle(me);
+  const region = useSolid(() => stargate.region);
   const [query, setQuery] = useState('');
   const [instanceAdmin, setInstanceAdmin] = useState(false);
 
@@ -120,6 +123,7 @@ export function SettingsHomeScreen() {
 
       <Text variant="caption" align="center" style={{ paddingHorizontal: 24, paddingTop: 4 }}>
         {appVersionLabel()}
+        {region ? `\n${t('settings.regionFooter', { region })}` : ''}
       </Text>
     </SettingsScreen>
   );

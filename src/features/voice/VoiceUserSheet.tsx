@@ -4,6 +4,7 @@
  *
  * - for someone else: their volume (0-200 %, applied as you drag and remembered on this
  *   device) and "Mute for me";
+ * - while they stream: the stream's own volume and mute, and whether to watch it at all;
  * - their profile;
  * - in a space voice room, for moderators: server mute / deafen, move to another voice room
  *   and disconnect - shown with the permission (Mute / Deafen / Move Members) and never
@@ -18,7 +19,7 @@ import { t } from '@web/i18n/t';
 import { auth } from '@web/stores/auth';
 import { confirmDialog } from '@web/stores/confirmDialog';
 import { spaces } from '@web/stores/spaces';
-import { MAX_USER_VOLUME, disconnectMember, moveMember, serverDeafen, serverMute, setUserLocalMuted, setUserVolume } from '@web/stores/voice';
+import { MAX_USER_VOLUME, disconnectMember, moveMember, serverDeafen, serverMute, setStreamMuted, setStreamVolume, setStreamWatching, setUserLocalMuted, setUserVolume, voice } from '@web/stores/voice';
 import { useSolid } from '@/bridge/solid';
 import { useIsSpeaking } from '@/data/voice';
 import { profileSubject } from '@/data/users';
@@ -83,6 +84,16 @@ function VoiceUserSheetBody({ target }: { target: VoiceUserTarget }) {
     [spaceId, roomId],
   );
   const [volume, setVolume] = useState(playback.volume);
+  const stream = useSolid(
+    () => ({
+      live: !!voice.media[userId]?.screen || !!state?.self_stream,
+      volume: voice.streamVolumes[userId] ?? 100,
+      muted: !!voice.streamMuted[userId],
+      watching: !voice.unwatched[userId],
+    }),
+    [userId, state],
+  );
+  const [streamVolume, setStreamVolumeShown] = useState(stream.volume);
   const [page, setPage] = useState<'main' | 'move'>('main');
   const [busy, setBusy] = useState(false);
 
@@ -193,6 +204,37 @@ function VoiceUserSheetBody({ target }: { target: VoiceUserTarget }) {
             value={playback.localMuted}
             onValueChange={(on) => setUserLocalMuted(userId, on)}
             testID="voice-user-local-mute"
+          />
+        </View>
+      ) : null}
+      {!isSelf && stream.live ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 8 }}>
+          <Slider
+            testID="voice-stream-volume"
+            label={t('voice.menu.streamVolume')}
+            valueLabel={stream.muted ? t('voice.menu.streamMutedShort') : `${streamVolume}%`}
+            value={streamVolume}
+            min={0}
+            max={MAX_USER_VOLUME}
+            step={1}
+            disabled={stream.muted}
+            onValueChange={(v) => {
+              setStreamVolumeShown(v);
+              setStreamVolume(userId, v);
+            }}
+          />
+          <ToggleRow
+            title={t('voice.menu.muteStream')}
+            icon={stream.muted ? 'volume-xmark' : 'volume-high'}
+            value={stream.muted}
+            onValueChange={(on) => setStreamMuted(userId, on)}
+            testID="voice-stream-mute"
+          />
+          <ListRow
+            icon={stream.watching ? 'eye-slash' : 'eye'}
+            title={stream.watching ? t('voice.stopWatching') : t('voice.watchStream')}
+            onPress={() => setStreamWatching(userId, !stream.watching)}
+            testID="voice-stream-watch"
           />
         </View>
       ) : null}

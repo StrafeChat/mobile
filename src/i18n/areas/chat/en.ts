@@ -5,6 +5,7 @@
  */
 export default {
   published: 'Published to the rooms that follow this one',
+  forwarded: 'Forwarded',
   listLabel: 'Messages',
   loadFailed: 'Couldn\'t load messages.',
   messageHint: 'Long-press for actions, swipe left to reply',

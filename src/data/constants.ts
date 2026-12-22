@@ -23,6 +23,12 @@ export function isTextLike(type: number | undefined): boolean {
   return type === ROOM_TYPE_TEXT || type === ROOM_TYPE_THREAD;
 }
 
+/** Rooms with a message list: text channels, threads, and a voice room's own chat. The
+ * server holds a voice room's chat to exactly a text channel's permissions. */
+export function holdsMessages(type: number | undefined): boolean {
+  return isTextLike(type) || type === ROOM_TYPE_VOICE;
+}
+
 /** A snowflake id (temp ids of optimistic sends are not). Same test the web uses inline. */
 export function isSnowflakeId(id: string): boolean {
   return /^\d+$/.test(id);

@@ -50,9 +50,14 @@
  *      leaves the foreground, and initMobileVoiceRuntime (audio session + Android
  *      foreground service, driven by `voice.session`; its notification's Mute / Hang up
  *      run toggleMute / leaveVoiceRoom).
+ *  M10 Speaking indicators: no Web Audio, so no per-track analysers (the web's `analysers`
+ *      in `live`, set up in TrackSubscribed and cleared in teardown); pollSpeaking reads
+ *      each receiver's getStats instead, and LiveKit's active-speaker list is kept in
+ *      `live.serverSpeakers` and merged in, so a phone whose receivers report no level
+ *      still shows rings, as late as before rather than never.
  *
  * Everything not listed is the web code unchanged: when merging a web change, copy it
- * over and re-apply M1-M9. That includes initPushToTalk and its key helpers, which are
+ * over and re-apply M1-M10. That includes initPushToTalk and its key helpers, which are
  * kept verbatim although nothing on mobile starts them: React Native delivers no
  * window-level key events (overrides/stores/keybinds.ts), so the web's keyboard
  * push-to-talk - its text-field rules included - never runs here, and a phone talks
@@ -76,6 +81,7 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
   RemoteTrackPublication,
+  type TrackPublication,
 } from 'livekit-client';
 // MOBILE (M1): web-relative imports as @web/..., mobile leaves from src/platform/voice.
 import { AppState, Platform } from 'react-native';
@@ -95,7 +101,9 @@ import { auth } from '@web/stores/auth';
 import { registerUserIdentity } from '@web/stores/federationIds';
 import { onStargateEvent } from '@web/services/stargate/client';
 import { audioConstraints, setVoiceSettings, voiceSettings } from '@web/stores/voiceSettings';
-import { comboFromEvent, hasStrongModifier, isTextEntry } from '@web/stores/keybinds';
+import { comboFromEvent, comboMainKey, comboTypesText, isTextEntry } from '@web/stores/keybinds';
+import { voicePermsFor } from '@web/lib/voice/perms';
+import { createSpeakingDetector, ownLevel, receiverLevel, receiverLevelsSupported, speakingPollMs } from '@web/lib/voice/speaking';
 import { createMicPipeline, createVadGate, createVoiceAudioContext, type MicPipeline } from '@/platform/voice/micPipeline';
 import { screenShareCaptureOptions, screenShareEncoding } from '@web/lib/voice/screenShare';
 import type { ScreenShareFps, ScreenShareResolution } from '@web/stores/voiceSettings';
@@ -140,6 +148,8 @@ export interface VoiceSession {
   error: string | null;
   /** Bitrate the room asked for (bits per second). */
   bitrate: number;
+  /** Voice server region hosting this call, when multi-region voice is configured. */
+  region: string | null;
   /** Media is end-to-end encrypted (always true once connected - see joinVoiceRoom). */
   encrypted: boolean;
   /** Participants we hold a media key for, by LiveKit identity. Anyone connected but
@@ -260,6 +270,7 @@ const idleSession: VoiceSession = {
   videoBlocked: false,
   error: null,
   bitrate: 64_000,
+  region: null,
   encrypted: false,
   keyed: [],
 };
@@ -348,6 +359,13 @@ const live = {
   ducked: false,
   /** Keeps the ducking on for a moment after the priority speaker pauses (see below). */
   duckReleaseTimer: 0 as number,
+  /** The poll that works out speaking indicators on this device (see lib/voice/speaking). */
+  speakingTimer: 0 as number,
+  speakingDetector: createSpeakingDetector(),
+  // MOBILE (M10): LiveKit's list, merged with what the receivers report.
+  serverSpeakers: new Set<string>(),
+  /** Whether the microphone gate is open: what we are really sending. */
+  gateOpen: false,
   /** Counters from the last statistics sample, for per-interval rates. */
   statsSample: null as VoiceStatsSample | null,
   /**
@@ -403,10 +421,16 @@ const [trackVersion, setTrackVersion] = createSignal(0);
 /** How long others stay ducked after a priority speaker stops talking. */
 const DUCK_RELEASE_MS = 700;
 
-/** A published track by sid; reactive on publication changes. */
+/**
+ * A published track by sid, or undefined while its sender has it muted; reactive on
+ * publication and mute changes. LiveKit turns a camera off by muting it, keeping the
+ * publication: a tile asking only "is there a sid" kept showing a frozen, black video
+ * instead of going back to the avatar.
+ */
 export function trackFor(sid: string | undefined): Track | undefined {
   void trackVersion();
-  return sid ? live.tracks.get(sid) : undefined;
+  const track = sid ? live.tracks.get(sid) : undefined;
+  return track && !track.isMuted ? track : undefined;
 }
 
 function userIdOf(p: Participant | string): string {
@@ -442,16 +466,26 @@ function applyAllVolumes() {
   live.room?.remoteParticipants.forEach((p) => applyVolume(p));
 }
 
+/** The input mode in force: the member's choice, except push-to-talk wherever they lack Use
+ * Voice Activity (Discord's rule - the permission exists to make a room push-to-talk only). */
+export function effectiveInputMode(): 'vad' | 'ptt' {
+  if (voiceSettings.inputMode === 'ptt') return 'ptt';
+  const s = voice.session;
+  if (s.spaceId && s.roomId && !voicePermsFor(auth.user?.id, s.spaceId, s.roomId).vad) return 'ptt';
+  return 'vad';
+}
+
 /** Whether our microphone should be transmitting right now. */
 function computeGate(): boolean {
   const s = voice.session;
   if (s.selfMute || s.selfDeaf || s.serverMute || s.serverDeaf || s.suppress) return false;
-  if (voiceSettings.inputMode === 'ptt') return live.pttHeld;
+  if (effectiveInputMode() === 'ptt') return live.pttHeld;
   return live.vad.update(live.mic?.level() ?? -100, voiceSettings.sensitivityDb, voiceSettings.autoSensitivity);
 }
 
 function refreshGate() {
-  live.mic?.setOpen(computeGate());
+  live.gateOpen = computeGate();
+  live.mic?.setOpen(live.gateOpen);
 }
 
 /** The call's AudioContext, created on first use and resumed (see `live.audioContext`). */
@@ -528,7 +562,7 @@ async function publishMicrophone(room: Room, gen: number) {
       context: callAudioContext(),
       onLevel: (db) => {
         setVoice('micLevel', db);
-        if (voiceSettings.inputMode === 'vad' && !voiceSettings.autoSensitivity) refreshGate();
+        if (effectiveInputMode() === 'vad' && !voiceSettings.autoSensitivity) refreshGate();
       },
     });
     if (gen !== live.gen || live.room !== room) {
@@ -621,6 +655,15 @@ function wireRoom(room: Room, gen: number) {
     if (voice.focus === `${uid}:screen` && pub.source === Track.Source.ScreenShare) setVoice('focus', null);
   });
 
+  // Muting keeps the publication (and its sid in voice.media); only trackFor's answer
+  // changes, so the tiles re-read it. Fires for our own tracks and everyone else's.
+  const onMuteChange = (pub: TrackPublication) => {
+    if (!mine()) return;
+    if (pub.source === Track.Source.Camera || pub.source === Track.Source.ScreenShare) setTrackVersion((v) => v + 1);
+  };
+  room.on(RoomEvent.TrackMuted, onMuteChange);
+  room.on(RoomEvent.TrackUnmuted, onMuteChange);
+
   room.on(RoomEvent.LocalTrackPublished, (pub: LocalTrackPublication) => {
     if (!mine() || !pub.track) return;
     const uid = auth.user?.id ?? userIdOf(room.localParticipant);
@@ -656,35 +699,33 @@ function wireRoom(room: Room, gen: number) {
     }
   });
 
+  // The SFU's list is only the fallback: it arrives every 400 ms or more after smoothing.
+  // Where the engine reports received levels, the poll below decides, within one poll.
+  const localSpeaking = receiverLevelsSupported();
   room.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
     if (!mine()) return;
-    const next: Record<string, boolean> = {};
-    for (const p of speakers) next[userIdOf(p)] = true;
-    // reconcile, not a plain set: a store setter merges objects, so someone who stopped
-    // talking would otherwise keep their "speaking" flag forever.
-    setVoice('speaking', reconcile(next));
-    // Priority speaker: while one talks, everyone else is turned down. Releasing is
-    // held back a little, because speaker detection flips on every pause for breath and
-    // ducking that follows each flip pumps everyone else's volume up and down.
-    const rid = voice.session.roomId ?? '';
-    const me = auth.user?.id;
-    const ducked = speakers.some((p) => {
-      const uid = userIdOf(p);
-      if (uid === me) return false;
-      return voice.byRoom[rid]?.find((s) => s.user_id === uid)?.priority_speaker === true;
-    });
-    window.clearTimeout(live.duckReleaseTimer);
-    if (ducked && !live.ducked) {
-      live.ducked = true;
-      applyAllVolumes();
-    } else if (!ducked && live.ducked) {
-      live.duckReleaseTimer = window.setTimeout(() => {
-        if (!mine()) return;
-        live.ducked = false;
-        applyAllVolumes();
-      }, DUCK_RELEASE_MS);
-    }
+    // MOBILE (M10): kept for the poll to merge in.
+    live.serverSpeakers = new Set(speakers.map((p) => userIdOf(p)));
+    if (localSpeaking) return;
+    applySpeaking(new Set(speakers.map((p) => userIdOf(p))), mine);
   });
+  if (localSpeaking) {
+    window.clearInterval(live.speakingTimer);
+    live.speakingDetector.reset();
+    let polling = false;
+    live.speakingTimer = window.setInterval(() => {
+      if (!mine() || polling) return;
+      polling = true;
+      void pollSpeaking(room)
+        .then((ids) => {
+          if (mine()) applySpeaking(ids, mine);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          polling = false;
+        });
+    }, speakingPollMs());
+  }
 
   room.on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => {
     if (!mine()) return;
@@ -838,6 +879,12 @@ function teardownLocal() {
   live.tracks.clear();
   live.ducked = false;
   window.clearTimeout(live.duckReleaseTimer);
+  live.duckReleaseTimer = 0;
+  window.clearInterval(live.speakingTimer);
+  live.speakingTimer = 0;
+  live.speakingDetector.reset();
+  live.serverSpeakers = new Set(); // MOBILE (M10)
+  live.gateOpen = false;
   live.pttHeld = false;
   window.clearTimeout(live.pttReleaseTimer);
   live.statsSample = null;
@@ -873,6 +920,66 @@ function teardownLocal() {
       })
     );
   });
+}
+
+/** Everyone's current level in the call, ours included, for the speaking detector. */
+async function pollSpeaking(room: Room): Promise<Set<string>> {
+  const now = Date.now();
+  const levels = new Map<string, number>();
+  const me = auth.user?.id;
+  if (me) levels.set(me, ownLevel(voice.micLevel, live.gateOpen));
+  const reads: Promise<void>[] = [];
+  for (const p of room.remoteParticipants.values()) {
+    const uid = userIdOf(p);
+    if (!levels.has(uid)) levels.set(uid, 0);
+    const pub = p.getTrackPublication(Track.Source.Microphone);
+    if (!pub || pub.isMuted || !pub.track) continue;
+    const receiver = (pub.track as RemoteTrack).receiver;
+    reads.push(
+      receiverLevel(receiver, now).then((lv) => {
+        levels.set(uid, Math.max(levels.get(uid) ?? 0, lv));
+      })
+    );
+  }
+  await Promise.all(reads);
+  // MOBILE (M10): plus whoever LiveKit says is speaking.
+  const out = live.speakingDetector.update(levels, now);
+  for (const id of live.serverSpeakers) out.add(id);
+  return out;
+}
+
+/** Write who is speaking, only when it changed, and duck for a priority speaker. */
+function applySpeaking(ids: Set<string>, mine: () => boolean) {
+  const current = voice.speaking;
+  const keys = Object.keys(current).filter((k) => current[k]);
+  if (keys.length !== ids.size || keys.some((k) => !ids.has(k))) {
+    const next: Record<string, boolean> = {};
+    for (const id of ids) next[id] = true;
+    // reconcile, not a plain set: a store setter merges objects, so someone who stopped
+    // talking would otherwise keep their "speaking" flag forever.
+    setVoice('speaking', reconcile(next));
+  }
+  // Priority speaker: while one talks, everyone else is turned down. Releasing is
+  // held back a little, because speaker detection flips on every pause for breath and
+  // ducking that follows each flip pumps everyone else's volume up and down.
+  const rid = voice.session.roomId ?? '';
+  const me = auth.user?.id;
+  const ducked = [...ids].some((uid) => uid !== me && voice.byRoom[rid]?.find((s) => s.user_id === uid)?.priority_speaker === true);
+  if (ducked) {
+    window.clearTimeout(live.duckReleaseTimer);
+    live.duckReleaseTimer = 0;
+    if (!live.ducked) {
+      live.ducked = true;
+      applyAllVolumes();
+    }
+  } else if (live.ducked && !live.duckReleaseTimer) {
+    live.duckReleaseTimer = window.setTimeout(() => {
+      live.duckReleaseTimer = 0;
+      if (!mine()) return;
+      live.ducked = false;
+      applyAllVolumes();
+    }, DUCK_RELEASE_MS);
+  }
 }
 
 /** Record (or clear, with undefined) the sid of a user's camera / screen track. */
@@ -1144,6 +1251,7 @@ export async function joinVoiceRoom(roomId: string, opts: { video?: boolean } = 
       serverDeaf: res.state.deaf,
       suppress: res.state.suppress,
       bitrate: res.bitrate,
+      region: res.region && res.region !== 'default' ? res.region : null,
     });
   });
 
@@ -2078,30 +2186,49 @@ export function clearVoice(): void {
 
 // ---- push to talk + settings reactions ----------------------------------------------------
 
-function pttMainKey(combo: string): string {
-  const parts = combo.split('+');
-  return parts[parts.length - 1] ?? '';
-}
-
-/** Keys that edit a text field besides single characters: a dead key composing one, Space,
- * Enter, Tab and the deletions. F-keys, Insert, Pause and the like type nothing. */
-const TEXT_EDITING_KEYS = new Set(['Space', 'Enter', 'Backspace', 'Delete', 'Tab', 'Dead']);
-
-function pttKeyTypesText(combo: string): boolean {
-  const main = pttMainKey(combo);
-  return main.length === 1 || TEXT_EDITING_KEYS.has(main);
-}
-
 function keyMatchesPtt(e: KeyboardEvent): boolean {
   const combo = voiceSettings.pttKey;
   if (!combo) return false;
   return comboFromEvent(e) === combo;
 }
 
-/** Global push-to-talk listeners. Returns a disposer. */
+function pressPtt(): void {
+  window.clearTimeout(live.pttReleaseTimer);
+  if (live.pttHeld) return;
+  live.pttHeld = true;
+  refreshGate();
+}
+
+function releasePtt(): void {
+  window.clearTimeout(live.pttReleaseTimer);
+  live.pttReleaseTimer = window.setTimeout(() => {
+    live.pttHeld = false;
+    refreshGate();
+  }, voiceSettings.pttReleaseMs);
+}
+
+/** The key is down as the desktop shell sees it, whichever window has focus. */
+let pttDownInShell = false;
+
+/**
+ * The push-to-talk key reported by the desktop shell (stores/globalShortcuts). `ignore` leaves
+ * a press to the page's own listener below - it knows whether the key is being typed into a
+ * message - while still remembering that the key is down, so holding it across a switch to
+ * another window keeps talking.
+ */
+export function setShellPtt(down: boolean, ignore = false): void {
+  pttDownInShell = down;
+  if (!down) {
+    if (live.pttHeld) releasePtt();
+  } else if (!ignore && effectiveInputMode() === 'ptt' && live.room) {
+    pressPtt();
+  }
+}
+
+/** Push-to-talk listeners for this window. Returns a disposer. */
 export function initPushToTalk(): () => void {
   const onDown = (e: KeyboardEvent) => {
-    if (voiceSettings.inputMode !== 'ptt' || !live.room) return;
+    if (effectiveInputMode() !== 'ptt' || !live.room) return;
     if (!keyMatchesPtt(e)) return;
     // A key that types something (the default backtick, a letter, Space) belongs to the
     // text field it is pressed in: swallowing it there made that character impossible to
@@ -2109,31 +2236,19 @@ export function initPushToTalk(): () => void {
     // F-key, Insert, Pause) has no use in a text field and keeps working wherever focus is,
     // as any key does on a slider or checkbox: the composer holds focus through a call, so
     // ignoring those too left the microphone shut with no sign why.
-    const pttKey = voiceSettings.pttKey;
-    if (pttKeyTypesText(pttKey) && isTextEntry(e.target) && !hasStrongModifier(pttKey)) return;
+    if (comboTypesText(voiceSettings.pttKey) && isTextEntry(e.target)) return;
     e.preventDefault();
-    window.clearTimeout(live.pttReleaseTimer);
-    if (!live.pttHeld) {
-      live.pttHeld = true;
-      refreshGate();
-    }
-  };
-  const release = () => {
-    window.clearTimeout(live.pttReleaseTimer);
-    live.pttReleaseTimer = window.setTimeout(() => {
-      live.pttHeld = false;
-      refreshGate();
-    }, voiceSettings.pttReleaseMs);
+    pressPtt();
   };
   const onUp = (e: KeyboardEvent) => {
     if (!live.pttHeld) return;
     let key = e.key;
     if (key === ' ') key = 'Space';
     else if (key.length === 1) key = key.toUpperCase();
-    if (key === pttMainKey(voiceSettings.pttKey) || ['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) release();
+    if (key === comboMainKey(voiceSettings.pttKey) || ['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) releasePtt();
   };
   const onBlur = () => {
-    if (live.pttHeld) release();
+    if (live.pttHeld && !pttDownInShell) releasePtt();
   };
   window.addEventListener('keydown', onDown);
   window.addEventListener('keyup', onUp);
@@ -2194,7 +2309,7 @@ export { setVoiceSettings };
 export function setPushToTalkHeld(held: boolean): void {
   window.clearTimeout(live.pttReleaseTimer);
   if (held) {
-    if (voiceSettings.inputMode !== 'ptt' || !live.room) return;
+    if (effectiveInputMode() !== 'ptt' || !live.room) return;
     if (!live.pttHeld) {
       live.pttHeld = true;
       refreshGate();

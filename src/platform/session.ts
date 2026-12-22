@@ -54,7 +54,7 @@ import { apiUrl } from '@web/lib/runtimeConfig';
 import { disconnectStargate, onStargateEvent } from '@web/services/stargate/client';
 import { auth, logout, setAuth, setAuthToken, setAuthUser } from '@web/stores/auth';
 import { setUserPresence, type UserPresence } from '@web/stores/presence';
-import { normalizeActivities } from '@web/lib/activity';
+import { normalizeActivities, normalizeListening } from '@web/lib/activity';
 import { loadRelationships } from '@web/stores/relationships';
 import { loadRooms } from '@web/stores/rooms';
 import { loadSpaces } from '@web/stores/spaces';
@@ -661,11 +661,11 @@ export async function restoreFromRest(): Promise<RestoreOutcome> {
     // Our own view (as in the web's bootstrapFromRest): invisible is a real status here (others
     // see offline), and the game one of our desktops reports rides along - so this, unlike the
     // payloads that embed someone's presence for others, writes the activity (none clears it).
-    const p = me.presence as { status?: string; custom_status?: string; activities?: unknown } | undefined;
+    const p = me.presence as { status?: string; custom_status?: string; activities?: unknown; listening?: unknown } | undefined;
     if (p?.status && SELF_STATUSES.includes(p.status)) {
       setUserPresence(
         me.id,
-        { status: p.status as UserPresence['status'], custom_status: p.custom_status, activities: normalizeActivities(p.activities) },
+        { status: p.status as UserPresence['status'], custom_status: p.custom_status, activities: normalizeActivities(p.activities), listening: normalizeListening(p.listening) },
         { activities: true },
       );
     }

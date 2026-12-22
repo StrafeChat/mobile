@@ -11,7 +11,8 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '@web/i18n/t';
-import { setScreenShareEnabled } from '@web/stores/voice';
+import { setScreenShareEnabled, setStreamWatching, voice } from '@web/stores/voice';
+import { useSolid } from '@/bridge/solid';
 import { useIsSpeaking } from '@/data/voice';
 import { switchCamera, VoiceVideo } from '@/platform/voice';
 import { useTheme } from '@/theme';
@@ -53,6 +54,8 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
   const mirrored = tile.kind === 'user' && tile.isLocal && settings.mirrorCamera && settings.facing === 'user';
   const muted = tile.selfMute || tile.serverMute;
   const deafened = tile.selfDeaf || tile.serverDeaf;
+  /** You stopped watching their stream: nothing is downloaded, so say so instead of loading. */
+  const unwatched = useSolid(() => tile.kind === 'screen' && !tile.isLocal && !!voice.unwatched[tile.userId], [tile.kind, tile.isLocal, tile.userId]);
   const chipText = onScrim(theme);
   const longPress = useLongPress(() => openVoiceUserSheet({ userId: tile.userId, roomId, spaceId: spaceId ?? null }));
 
@@ -103,6 +106,18 @@ export const VoiceTile = memo(function VoiceTile({ tile, roomId, spaceId, width,
                 {t('mobile.voice.sharingScreen')}
               </Text>
               <Button title={t('voice.stopSharing')} variant="danger" size="sm" icon="display" onPress={() => void setScreenShareEnabled(false)} />
+            </>
+          ) : null}
+        </View>
+      ) : unwatched ? (
+        <View style={{ alignItems: 'center', gap: 8, padding: 12 }}>
+          <Icon name="eye-slash" size={compact ? 18 : 26} color={withAlpha(chipText, 0.7)} />
+          {!compact ? (
+            <>
+              <Text variant="caption" color={withAlpha(chipText, 0.8)} align="center">
+                {t('voice.notWatching', { name: tile.name })}
+              </Text>
+              <Button title={t('voice.watchStream')} variant="secondary" size="sm" icon="eye" onPress={() => setStreamWatching(tile.userId, true)} />
             </>
           ) : null}
         </View>

@@ -4,29 +4,32 @@ import UserNotifications
 /// The Strafe notifications sitting in Notification Center, found by their thread identifiers.
 enum DeliveredPushNotifications {
   /**
-   Removes the delivered notifications whose thread matches, then reports how many were removed
+   Removes matching delivered notifications, bounded by readThrough when present, then reports how many were removed
    and how many room conversations are left (what the badge approximates).
    */
   static func remove(
     matching shouldRemove: @escaping (_ threadIdentifier: String) -> Bool,
+    readThrough: String? = nil,
     center: UNUserNotificationCenter = .current(),
     completion: @escaping (_ removed: Int, _ remainingRooms: Int) -> Void
   ) {
     center.getDeliveredNotifications { notifications in
-      var identifiers: [String] = []
-      var rooms = Set<String>()
-      for notification in notifications {
-        let thread = notification.request.content.threadIdentifier
-        if shouldRemove(thread) {
-          identifiers.append(notification.request.identifier)
-        } else if PushThread.isRoom(thread) {
-          rooms.insert(thread)
-        }
-      }
+      let selection = PushReadCleanup.select(
+        notifications.map { notification in
+          PushReadCleanup.Entry(
+            identifier: notification.request.identifier,
+            thread: notification.request.content.threadIdentifier,
+            messageID: PushReadCleanup.messageID(in: notification.request.content.userInfo)
+          )
+        },
+        matching: shouldRemove,
+        readThrough: readThrough
+      )
+      let identifiers = selection.identifiers
       if !identifiers.isEmpty {
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
       }
-      completion(identifiers.count, rooms.count)
+      completion(identifiers.count, selection.remainingRooms)
     }
   }
 

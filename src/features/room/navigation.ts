@@ -52,6 +52,11 @@ export function openForumScreen(forumId: string, spaceId: string): void {
   push(`/forum/${encodeURIComponent(forumId)}`, { spaceId });
 }
 
+/** A space voice room's own text chat (VoiceChatScreen), over the shell or the call. */
+export function openVoiceChat(roomId: string, spaceId: string): void {
+  push(`/voice-chat/${encodeURIComponent(roomId)}`, { spaceId });
+}
+
 /** The thread browser of a space text channel. */
 export function openThreadsScreen(roomId: string, spaceId: string): void {
   push(`/threads/${encodeURIComponent(roomId)}`, { spaceId });

@@ -14,7 +14,7 @@ import { setSpellcheck } from '@web/stores/settings';
 import { setRooms } from '@web/stores/rooms';
 import { setMessages } from '@web/stores/messages';
 import { startSlowmode, clearSlowmode } from '@web/stores/slowmode';
-import { ME, message, pm, resetStores, user } from '@/data/testing/fixtures';
+import { ME, group, message, pm, resetStores, user } from '@/data/testing/fixtures';
 import { Composer } from '../Composer';
 import { FOCUS_REQUEST_TTL_MS, composerFor, forgetComposer, requestComposerFocus, startEdit, startReply } from '../state';
 import { discardAttachmentQueue } from '../attachmentQueues';
@@ -186,7 +186,7 @@ describe('Composer', () => {
     expect(sendTyping).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByTestId('composer-send'));
-    expect(sendMessage).toHaveBeenCalledWith('r', 'hi <@1>', undefined, []);
+    expect(sendMessage).toHaveBeenCalledWith('r', 'hi <@1>', undefined, [], false);
     expect(input().props.value).toBe('');
     expect(composerFor('r').draft).toBe('');
   });
@@ -198,8 +198,23 @@ describe('Composer', () => {
     expect(screen.getByText('hello there')).toBeTruthy();
     await type('sure');
     await fireEvent.press(screen.getByTestId('composer-send'));
-    expect(sendMessage).toHaveBeenCalledWith('r', 'sure', '6', []);
+    expect(sendMessage).toHaveBeenCalledWith('r', 'sure', '6', [], false);
     expect(screen.queryByTestId('composer-reply-strip')).toBeNull();
+  });
+
+  test('a reply in a group notifies its author unless switched off', async () => {
+    setRooms({ rooms: [group('r', [user('1', { username: 'alice', display_name: 'Alice' })])] });
+    await render(<Composer roomId="r" spaceId={null} />);
+    await act(async () => startReply('r', '6'));
+    await type('one');
+    await fireEvent.press(screen.getByTestId('composer-send'));
+    expect(sendMessage).toHaveBeenLastCalledWith('r', 'one', '6', [], true);
+
+    await act(async () => startReply('r', '6'));
+    await fireEvent.press(screen.getByTestId('composer-reply-mention'));
+    await type('two');
+    await fireEvent.press(screen.getByTestId('composer-send'));
+    expect(sendMessage).toHaveBeenLastCalledWith('r', 'two', '6', [], false);
   });
 
   test('edit mode shows mentions as @names, saves wire syntax, and gives the draft back', async () => {

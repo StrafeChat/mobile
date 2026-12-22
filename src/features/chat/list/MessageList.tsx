@@ -53,6 +53,7 @@ import { dismissNewHeader } from '@web/stores/newHeaderDismissed';
 import {
   newestLoadedMessageId,
   takeJumpTarget,
+  toggleBlockedRun,
   useEmbedsShown,
   useEnsureRoomHistory,
   useEntrySnapshot,
@@ -75,10 +76,10 @@ import { DeleteMessageHost } from '../actions/DeleteMessageSheet';
 import { flashMessage } from '../flash';
 import { errorText } from '../navigation';
 import { ReactionPickerHost } from '../reactions/ReactionPicker';
-import { DateDivider, E2eeDivider, HistoryEdge, ListIntro, NewDivider } from '../row/ListPieces';
+import { BlockedRunRow, DateDivider, E2eeDivider, HistoryEdge, ListIntro, NewDivider } from '../row/ListPieces';
 import { MessageRow } from '../row/MessageRow';
 import { RoomSkeleton } from '../row/Skeletons';
-import { ListContext, type ListContextValue } from '../row/listContext';
+import { ListContext, useListContext, type ListContextValue } from '../row/listContext';
 import {
   ACK_DEBOUNCE_MS,
   BOTTOM_THRESHOLD_PX,
@@ -158,8 +159,28 @@ const MessageListRow = memo(
   (a, b) => sameRow(a.row, b.row),
 );
 
+/** A collapsed (or opened) run of blocked people's messages and the dividers above it. */
+const BlockedRunListRow = memo(
+  function BlockedRunListRow({ row }: { row: Extract<ListRow, { kind: 'blockedRun' }> }) {
+    const { roomId } = useListContext();
+    const runKey = row.item.runKey;
+    const onToggle = useCallback(() => toggleBlockedRun(roomId, runKey), [roomId, runKey]);
+    return (
+      <>
+        {row.dividers.map((d) => (
+          <Divider key={d.key} item={d} />
+        ))}
+        <BlockedRunRow count={row.item.count} shown={row.item.shown} onToggle={onToggle} />
+      </>
+    );
+  },
+  (a, b) => sameRow(a.row, b.row),
+);
+
 function renderItem({ item }: ListRenderItemInfo<ListRow>) {
-  return item.kind === 'intro' ? <ListIntro /> : <MessageListRow row={item} />;
+  if (item.kind === 'intro') return <ListIntro />;
+  if (item.kind === 'blockedRun') return <BlockedRunListRow row={item} />;
+  return <MessageListRow row={item} />;
 }
 
 const keyExtractor = (item: ListRow) => item.key;
@@ -204,7 +225,8 @@ function RoomMessageList({ roomId, spaceId: spaceIdProp, screen }: MessageListPr
   const jump = useJumpTarget(roomId);
   const signals = useScrollSignals(roomId);
   const hydrated = useSolid(() => auth.hydrated);
-  const hasMessages = model.visibleIds.length > 0;
+  // A room whose loaded messages are all collapsed blocked runs still has messages to page from.
+  const hasMessages = model.visibleIds.length > 0 || rows.some((r) => r.kind === 'blockedRun');
 
   const ctx = useMemo<ListContextValue>(
     () => ({

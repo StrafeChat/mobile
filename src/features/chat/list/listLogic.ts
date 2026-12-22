@@ -8,6 +8,7 @@ import type { MessageListItem } from '@/data';
 
 export type MessageItem = Extract<MessageListItem, { kind: 'message' }>;
 export type DividerItem = Extract<MessageListItem, { kind: 'dateDivider' | 'newDivider' | 'e2eeDivider' }>;
+export type BlockedRunItem = Extract<MessageListItem, { kind: 'blockedRun' }>;
 
 /**
  * One FlashList row: a message together with the dividers above it, or the intro.
@@ -21,7 +22,11 @@ export type DividerItem = Extract<MessageListItem, { kind: 'dateDivider' | 'newD
  * room's first message. Folded like this, the top row is always a message keyed by its own id
  * (stable across pages); the edges are the list's header and footer, outside the data.
  */
-export type ListRow = { kind: 'intro'; key: 'intro' } | { kind: 'message'; key: string; id: string; item: MessageItem; dividers: DividerItem[] };
+export type ListRow =
+  | { kind: 'intro'; key: 'intro' }
+  | { kind: 'message'; key: string; id: string; item: MessageItem; dividers: DividerItem[] }
+  /** `id`: the run's newest message while collapsed (its read position), else absent. */
+  | { kind: 'blockedRun'; key: string; id?: string; item: BlockedRunItem; dividers: DividerItem[] };
 
 export interface ListRows {
   rows: ListRow[];
@@ -48,6 +53,10 @@ export function buildRows(items: readonly MessageListItem[]): ListRows {
         break;
       case 'message':
         rows.push({ kind: 'message', key: it.key, id: it.id, item: it, dividers: pending });
+        pending = [];
+        break;
+      case 'blockedRun':
+        rows.push({ kind: 'blockedRun', key: it.key, ...(it.ackId ? { id: it.ackId } : {}), item: it, dividers: pending });
         pending = [];
         break;
       default:
@@ -80,6 +89,12 @@ export function sameMessageItem(a: MessageItem, b: MessageItem): boolean {
 
 export function sameRow(a: ListRow, b: ListRow): boolean {
   if (a === b) return true;
+  if (a.kind === 'blockedRun' && b.kind === 'blockedRun') {
+    const x = a.item;
+    const y = b.item;
+    if (x.key !== y.key || x.count !== y.count || x.shown !== y.shown || x.ackId !== y.ackId || x.groupStart !== y.groupStart) return false;
+    return a.dividers.length === b.dividers.length && a.dividers.every((d, i) => sameDivider(d, b.dividers[i]!));
+  }
   if (a.kind !== 'message' || b.kind !== 'message') return a.kind === b.kind;
   if (!sameMessageItem(a.item, b.item) || a.dividers.length !== b.dividers.length) return false;
   return a.dividers.every((d, i) => sameDivider(d, b.dividers[i]!));
@@ -175,13 +190,14 @@ export interface ViewTokenLike {
   item: RowLike;
 }
 
-/** The bottom-most visible real message - the read cursor's target (web: publishBottomVisible). */
+/** The bottom-most visible real message - the read cursor's target (web: publishBottomVisible).
+ * A collapsed run of blocked messages counts as its newest one. */
 export function bottomVisibleMessageId(tokens: readonly ViewTokenLike[]): string | null {
   let best: { index: number; id: string } | null = null;
   for (const tok of tokens) {
     if (!tok.isViewable || tok.index == null) continue;
     const it = tok.item;
-    if (it.kind !== 'message' || it.id === undefined || !SNOWFLAKE.test(it.id)) continue;
+    if ((it.kind !== 'message' && it.kind !== 'blockedRun') || it.id === undefined || !SNOWFLAKE.test(it.id)) continue;
     if (!best || tok.index > best.index) best = { index: tok.index, id: it.id };
   }
   return best?.id ?? null;

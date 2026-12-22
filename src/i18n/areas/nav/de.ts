@@ -36,4 +36,5 @@ export default {
   viewProfile: 'Profil ansehen',
   waiting_one: '{{count}} neue Benachrichtigung',
   waiting_other: '{{count}} neue Benachrichtigungen',
+  themesNoCss: "Die mobile App nutzt die Farben eines Designs. Designs mit eigenem CSS sind im Web und in der Desktop-App vollständig zu sehen.",
 };

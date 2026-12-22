@@ -51,12 +51,14 @@ export interface ContextStripProps {
   /** Tap the strip (jump to the replied message). */
   onPress?: () => void;
   pressHint?: string;
+  /** Beside the cancel button (the reply mention switch). */
+  trailing?: ReactNode;
   onCancel: () => void;
   cancelLabel: string;
   testID?: string;
 }
 
-export function ContextStrip({ icon, lead, name, preview, onPress, pressHint, onCancel, cancelLabel, testID }: ContextStripProps) {
+export function ContextStrip({ icon, lead, name, preview, onPress, pressHint, trailing, onCancel, cancelLabel, testID }: ContextStripProps) {
   const theme = useTheme();
   const label = [lead, name, preview].filter(Boolean).join(' ');
   return (
@@ -95,8 +97,32 @@ export function ContextStrip({ icon, lead, name, preview, onPress, pressHint, on
           ) : null}
         </View>
       </Touchable>
+      {trailing}
       <IconButton icon="xmark" size="sm" label={cancelLabel} onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
     </View>
+  );
+}
+
+/** Whether the reply notifies the person it answers ("@ On" / "@ Off"). */
+export function ReplyMentionToggle({ name, on, onToggle }: { name: string; on: boolean; onToggle: () => void }) {
+  const theme = useTheme();
+  const color = on ? theme.colors.primary : theme.colors.mutedForeground;
+  return (
+    <Touchable
+      feedback="opacity"
+      onPress={onToggle}
+      accessibilityRole="switch"
+      accessibilityLabel={t('composer.replyMention', { name })}
+      accessibilityState={{ checked: on }}
+      hitSlop={4}
+      testID="composer-reply-mention"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 8 }}
+    >
+      <Icon name="at" size={12} color={color} />
+      <Text variant="caption" weight="semibold" style={{ color }}>
+        {t(on ? 'composer.replyMentionOn' : 'composer.replyMentionOff')}
+      </Text>
+    </Touchable>
   );
 }
 
