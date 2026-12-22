@@ -1,15 +1,18 @@
 /**
  * Space settings -> Invites (SpaceInvitesPage): create an invite (expiry and use limit; its
  * link is copied at once, as on the web, and can be shared), and every live invite as a card -
- * inviter, code, uses, expiry, creation date - with copy link, share and revoke.
+ * inviter, code, uses, expiry, creation date - with copy link, share and revoke. The
+ * instance's official space also has a vanity link, set here.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { formatDate, t } from '@web/i18n/t';
-import { createSpaceInvite, deleteSpaceInvite, listSpaceInvites, type SpaceInvite } from '@web/api/spaces';
+import { createSpaceInvite, deleteSpaceInvite, listSpaceInvites, setSpaceVanityURL, type SpaceInvite } from '@web/api/spaces';
+import { translateCaughtApiError } from '@web/lib/formatApiError';
 import { confirmDialog } from '@web/stores/confirmDialog';
+import { addOrUpdateSpace } from '@web/stores/spaces';
 import { useTheme } from '@/theme';
-import { Avatar, Button, EmptyState, IconButton, ListSection, MONO_FONT, Select, Spinner, Text, toast } from '@/ui';
+import { Avatar, Button, EmptyState, IconButton, Input, ListSection, MONO_FONT, Select, Spinner, Text, toast } from '@/ui';
 import { FormCard, Note } from '../components/rows';
 import { useCopy } from '../hooks/useCopy';
 import { useLoad } from '../hooks/useLoad';
@@ -19,10 +22,21 @@ import type { SpaceSettingsData } from './useSpaceSettings';
 export const INVITE_EXPIRY_OPTIONS = [0, 1800, 3600, 21600, 43200, 86400, 604800] as const;
 export const INVITE_USES_OPTIONS = [0, 1, 5, 10, 25, 50, 100] as const;
 
+const VANITY = /^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$/;
+
+/** A vanity code as the server takes it, '' to clear it, or null when it would be refused. */
+export function normalizeVanity(raw: string): string | null {
+  const code = raw.trim().toLowerCase();
+  return !code || VANITY.test(code) ? code : null;
+}
+
+function webOrigin(): string {
+  return typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+}
+
 /** The invite page on this instance's web origin. */
 export function spaceInviteUrl(code: string): string {
-  const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
-  return `${origin}/invite/${code}`;
+  return `${webOrigin()}/invite/${code}`;
 }
 
 export function inviteExpiryLabel(seconds: number): string {
@@ -64,6 +78,81 @@ function InviteCard({ invite, busy, onRevoke }: { invite: SpaceInvite; busy: boo
         {formatDate(invite.created_at, { dateStyle: 'medium' })}
       </Text>
     </View>
+  );
+}
+
+function VanityLink({ spaceId, value }: { spaceId: string; value: string }) {
+  const [draft, setDraft] = useState(value);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const { copy, copied } = useCopy();
+  // Follow the server's value only while the field is untouched: a change by another
+  // moderator re-seeds it, typing does not.
+  const seeded = useRef(value);
+  useEffect(() => {
+    const before = seeded.current;
+    seeded.current = value;
+    setDraft((d) => (d.trim().toLowerCase() === before ? value : d));
+  }, [value]);
+
+  async function save(raw: string) {
+    if (saving) return;
+    setError('');
+    const code = normalizeVanity(raw);
+    if (code === null) {
+      setError(t('spaceSettings.invites.vanityInvalid'));
+      return;
+    }
+    if (code === value) return;
+    setSaving(true);
+    try {
+      const updated = await setSpaceVanityURL(spaceId, code);
+      addOrUpdateSpace(updated);
+      setDraft(updated.vanity_url_code ?? '');
+    } catch (e) {
+      setError(translateCaughtApiError(e, t).join(' ') || t('spaceSettings.invites.vanitySaveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ListSection title={t('spaceSettings.invites.vanityTitle')} card={false}>
+      <FormCard>
+        <Input
+          label={t('spaceSettings.invites.vanityLabel')}
+          value={draft}
+          onChangeText={(v) => {
+            setDraft(v);
+            setError('');
+          }}
+          placeholder={t('spaceSettings.invites.vanityPlaceholder')}
+          error={error || undefined}
+          maxLength={32}
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          disabled={saving}
+          testID="invite-vanity"
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button
+            title={t('spaceSettings.invites.vanitySave')}
+            size="sm"
+            loading={saving}
+            disabled={!draft.trim() || draft.trim().toLowerCase() === value}
+            onPress={() => void save(draft)}
+          />
+          {value ? (
+            <>
+              <Button title={copied('vanity') ? t('common.copied') : t('spaceSettings.invites.copyLink')} icon={copied('vanity') ? 'check' : 'copy'} size="sm" variant="outline" onPress={() => void copy('vanity', spaceInviteUrl(value))} />
+              <Button title={t('spaceSettings.invites.vanityClear')} size="sm" variant="outline" disabled={saving} onPress={() => void save('')} />
+            </>
+          ) : null}
+        </View>
+      </FormCard>
+      <Note style={{ paddingTop: 6 }}>{t('spaceSettings.invites.vanityHint', { origin: webOrigin() })}</Note>
+    </ListSection>
   );
 }
 
@@ -114,6 +203,7 @@ function Invites({ data, setError }: { data: SpaceSettingsData; setError: (m: st
   const list = invites.data ?? [];
   return (
     <>
+      {canManage && data.space?.official ? <VanityLink key={data.spaceId} spaceId={data.spaceId} value={data.space.vanity_url_code ?? ''} /> : null}
       {canManage ? (
         <ListSection title={t('spaceSettings.invites.createTitle')} card={false}>
           <FormCard>

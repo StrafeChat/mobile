@@ -243,15 +243,19 @@ export function useMessageList(roomId: string, entry: EntrySnapshot, opts: { inv
         ...(m.pending ? { pending: true } : {}),
         ...(m.mention_everyone ? { mention_everyone: true } : {}),
         ...(m.mentions?.length ? { mentions: [...m.mentions] } : {}),
+        ...(m.mention_roles?.length ? { mention_roles: [...m.mention_roles] } : {}),
         ...(m.webhook_id ? { authorKey: messageAuthorKey(m) } : {}),
       }));
       const currentUserId = auth.user?.id ?? null;
+      const spaceId = spaceIdOfRoom(roomId);
+      const heldRoleIds = spaceId ? spaceMembers.bySpaceId[spaceId]?.find((p) => p.id === currentUserId)?.roles : undefined;
       const model = buildMessageList({
         messages: mapped,
         // A sent message keeps its optimistic row's key, so the row isn't remounted when the
         // server's copy replaces it (no flicker, images and playing clips survive).
         rowKeys: stableRowKeys(roomId, mapped, currentUserId),
         currentUserId,
+        ...(heldRoleIds?.length ? { heldRoleIds: [...heldRoleIds] } : {}),
         isBlocked: (id) => blocked.has(id),
         shownBlockedRuns: shownBlockedRuns(roomId),
         lastReadMessageId: entry.lastReadMessageId,

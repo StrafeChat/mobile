@@ -39,6 +39,7 @@ function StatsBody({ active }: { active: boolean }) {
   const [snap, setSnap] = useState<VoiceStatsSnapshot | null>(null);
   const settings = useCallSettings();
   const quality = useSolid(() => voice.session.quality);
+  const region = useSolid(() => voice.session.region);
 
   useEffect(() => {
     if (!active) return;
@@ -84,6 +85,7 @@ function StatsBody({ active }: { active: boolean }) {
         />
         <Row label={t('voice.stats.noise')} value={noise} />
         <Row label={t('voice.stats.quality')} value={t(`voice.quality.${quality}`)} />
+        {region ? <Row label={t('voice.stats.region')} value={region} /> : null}
       </View>
       <Divider subtle />
       {snap.participants.length === 0 ? (

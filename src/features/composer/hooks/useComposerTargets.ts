@@ -9,7 +9,7 @@ import { auth } from '@web/stores/auth';
 import { rooms } from '@web/stores/rooms';
 import { spaces } from '@web/stores/spaces';
 import { isSnowflake, messageIdGt } from '@web/stores/readState';
-import { getMessagePreviewSource, messagePreviewText } from '@web/components/messageList/utils';
+import { getMessagePreviewSource, messagePreviewText, replyCanMention } from '@web/components/messageList/utils';
 import { t } from '@web/i18n/t';
 import { deepEqual, useDerived } from '@/data/derived';
 import { roomParticipantPool } from '@/data/messages';
@@ -24,11 +24,14 @@ export interface ReplyTargetView {
   preview: string;
   /** In the loaded window: tapping the strip scrolls to it and flashes it. */
   loaded: boolean;
+  /** Whether the reply can notify its author: not your own message, a webhook's or a system
+   * one, and not a one-to-one PM, where they are notified anyway. */
+  canMention: boolean;
 }
 
 export function replyTargetView(roomId: string, messageId: string): ReplyTargetView {
   const target = messages.byRoom[roomId]?.find((m) => m.id === messageId);
-  if (!target) return { id: messageId, name: t('room.replyFallback'), preview: '', loaded: false };
+  if (!target) return { id: messageId, name: t('room.replyFallback'), preview: '', loaded: false, canMention: false };
   const pool = roomParticipantPool(roomId);
   const me = auth.user?.id;
   return {
@@ -38,6 +41,7 @@ export function replyTargetView(roomId: string, messageId: string): ReplyTargetV
     name: messageAuthorDisplay(target, { roomId }).name,
     preview: messagePreviewText(getMessagePreviewSource(target), pool, me, REPLY_PREVIEW_CHARS),
     loaded: true,
+    canMention: rooms.rooms.find((r) => r.id === roomId)?.type !== 1 && replyCanMention(target, me),
   };
 }
 

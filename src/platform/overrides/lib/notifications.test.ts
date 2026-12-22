@@ -35,7 +35,8 @@ jest.mock('@web/stores/rooms', () => ({
   patchRoomNotifySettings: jest.fn(),
 }));
 jest.mock('@web/stores/spaces', () => ({ spaces: mockSpaces, patchSpaceRoomNotifySettings: jest.fn() }));
-jest.mock('@web/stores/spaceMembers', () => ({ spaceMembers: mockSpaceMembers }));
+const mockEnsureMembers = jest.fn(async (_spaceId: string): Promise<void> => undefined);
+jest.mock('@web/stores/spaceMembers', () => ({ spaceMembers: mockSpaceMembers, ensureSpaceMembers: (id: string) => mockEnsureMembers(id) }));
 jest.mock('@web/stores/presence', () => ({ notificationsSuppressedByStatus: () => mockDnd() }));
 jest.mock('@web/stores/notificationPrefs', () => ({
   notificationPrefs: mockPrefs,
@@ -89,101 +90,117 @@ beforeEach(() => {
 });
 
 describe('maybeNotifyMessage (mobile)', () => {
-  it('notifies a PM with sound, tagged per room, and leaves no global document behind', () => {
+  it('notifies a PM with sound, tagged per room, and leaves no global document behind', async () => {
     mockMessages.byRoom['1'] = [message('900', '200', 'hello there')];
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockPlaySound).toHaveBeenCalledWith(0.6);
     expect(mockShow).toHaveBeenCalledTimes(1);
     expect(mockShow.mock.calls[0]![0]).toMatchObject({ title: 'Alice', body: 'hello there', tag: 'room:1' });
     expect(g.document).toBeUndefined();
   });
 
-  it('skips the room on screen while the app is in front, but not once it is backgrounded', () => {
+  it('skips the room on screen while the app is in front, but not once it is backgrounded', async () => {
     mockMessages.byRoom['1'] = [message('900', '200', 'hi')];
     setLocationPath('/rooms/1');
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow).not.toHaveBeenCalled();
     expect(mockPlaySound).not.toHaveBeenCalled();
 
     setAppState('background');
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow).toHaveBeenCalledTimes(1);
   });
 
-  it('notifies the room on screen when "while focused" is on', () => {
+  it('notifies the room on screen when "while focused" is on', async () => {
     mockPrefs.whileFocused = true;
     mockMessages.byRoom['1'] = [message('900', '200', 'hi')];
     setLocationPath('/rooms/1');
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow).toHaveBeenCalledTimes(1);
   });
 
-  it('never notifies under Do Not Disturb, for your own messages, or for system messages', () => {
+  it('never notifies under Do Not Disturb, for your own messages, or for system messages', async () => {
     mockMessages.byRoom['1'] = [
       message('900', '200', 'hi'),
       message('901', '100', 'mine'),
       message('902', '200', '', { system_type: 'pin' }),
     ];
     mockDnd.mockReturnValue(true);
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     mockDnd.mockReturnValue(false);
-    maybeNotifyMessage('1', '901');
-    maybeNotifyMessage('1', '902');
+    await maybeNotifyMessage('1', '901');
+    await maybeNotifyMessage('1', '902');
     expect(mockShow).not.toHaveBeenCalled();
     expect(mockPlaySound).not.toHaveBeenCalled();
   });
 
-  it('respects a muted room and the room notify-mode override', () => {
+  it('respects a muted room and the room notify-mode override', async () => {
     mockRooms.rooms[0]!.muted = true;
     mockMessages.byRoom['1'] = [message('900', '200', 'hi')];
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow).not.toHaveBeenCalled();
 
     mockRooms.rooms[0]!.muted = false;
     mockRooms.rooms[0]!.notify_mode = 3; // nothing
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow).not.toHaveBeenCalled();
   });
 
-  it('uses the space rules for a space channel - mentions only by default', () => {
+  it('uses the space rules for a space channel - mentions only by default', async () => {
     // The channel is also in the rooms store (for its mute state); it must not take PM rules.
     mockRooms.rooms.push({ id: '3', type: 3, name: 'general' });
-    mockMessages.byRoom['3'] = [message('900', '300', 'just chatting'), message('901', '300', 'hey <@100>')];
-    maybeNotifyMessage('3', '900');
+    mockMessages.byRoom['3'] = [message('900', '300', 'just chatting'), message('901', '300', 'hey <@100>', { mentions: ['100'] })];
+    await maybeNotifyMessage('3', '900');
     expect(mockShow).not.toHaveBeenCalled();
     expect(mockPlaySound).not.toHaveBeenCalled();
 
-    maybeNotifyMessage('3', '901');
+    await maybeNotifyMessage('3', '901');
     expect(mockShow).toHaveBeenCalledTimes(1);
     expect(mockShow.mock.calls[0]![0]).toMatchObject({ title: 'Bob (#general · Home Space)', tag: 'room:3' });
   });
 
-  it('counts a mention of one of my roles', () => {
-    mockMessages.byRoom['3'] = [message('900', '300', 'ping <@&9>')];
-    maybeNotifyMessage('3', '900');
+  it('counts a mention of one of my roles', async () => {
+    mockMessages.byRoom['3'] = [message('900', '300', 'ping <@&9>', { mention_roles: ['9'] })];
+    await maybeNotifyMessage('3', '900');
     expect(mockShow).toHaveBeenCalledTimes(1);
   });
 
-  it('hides the preview text when previews are off', () => {
+  it('fetches the member list for a role mention in a space not opened yet, and only then', async () => {
+    const list = mockSpaceMembers.bySpaceId;
+    mockSpaceMembers.bySpaceId = {};
+    mockEnsureMembers.mockImplementationOnce(async () => {
+      mockSpaceMembers.bySpaceId = list;
+    });
+    mockMessages.byRoom['3'] = [message('900', '300', 'ping', { mention_roles: ['9'] }), message('901', '300', 'other', { mention_roles: ['8'] })];
+    await maybeNotifyMessage('3', '900');
+    expect(mockEnsureMembers).toHaveBeenCalledTimes(1);
+    expect(mockShow).toHaveBeenCalledTimes(1);
+    expect(g.document).toBeUndefined();
+
+    await maybeNotifyMessage('3', '901');
+    expect(mockShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the preview text when previews are off', async () => {
     mockPrefs.preview = false;
     mockMessages.byRoom['1'] = [message('900', '200', 'secret')];
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockShow.mock.calls[0]![0].body).toBe('New message');
   });
 
-  it('plays only the sound when system notifications are off', () => {
+  it('plays only the sound when system notifications are off', async () => {
     mockPrefs.desktop = false;
     mockMessages.byRoom['1'] = [message('900', '200', 'hi')];
-    maybeNotifyMessage('1', '900');
+    await maybeNotifyMessage('1', '900');
     expect(mockPlaySound).toHaveBeenCalledTimes(1);
     expect(mockShow).not.toHaveBeenCalled();
   });
 
-  it('routes a tap through the navigate event without a DOM', () => {
+  it('routes a tap through the navigate event without a DOM', async () => {
     const seen: string[] = [];
     const off = onNavigateRequest((p) => seen.push(p));
-    mockMessages.byRoom['3'] = [message('900', '300', 'hey <@100>')];
-    maybeNotifyMessage('3', '900');
+    mockMessages.byRoom['3'] = [message('900', '300', 'hey <@100>', { mentions: ['100'] })];
+    await maybeNotifyMessage('3', '900');
     mockShow.mock.calls[0]![0].onClick?.();
     requestNavigate('/rooms/1');
     off();
@@ -191,13 +208,13 @@ describe('maybeNotifyMessage (mobile)', () => {
     expect(seen).toEqual(['/spaces/50/rooms/3', '/rooms/1']);
   });
 
-  it('warns rather than throws when the decision fails', () => {
+  it('warns rather than throws when the decision fails', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockMessages.byRoom['1'] = [message('900', '200', 'hi')];
     mockShow.mockImplementationOnce(() => {
       throw new Error('boom');
     });
-    expect(() => maybeNotifyMessage('1', '900')).not.toThrow();
+    await expect(maybeNotifyMessage('1', '900')).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
     expect(g.document).toBeUndefined();
     warn.mockRestore();

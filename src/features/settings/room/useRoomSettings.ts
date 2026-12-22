@@ -13,11 +13,14 @@ import { useEnsureSpaceData, useMyId, useSpace, useSpaceAbilities, useSpaceRoles
 import { spaceMembers } from '@web/stores/spaceMembers';
 import { t } from '@web/i18n/t';
 import type { RoomSettingsPageId } from '../routes';
+import { hasRoomIntegrations } from './integrations';
 
 export const ROOM_TYPE_TEXT = 3;
 export const ROOM_TYPE_VOICE = 4;
 export const ROOM_TYPE_SECTION = 5;
 export const ROOM_TYPE_THREAD = 6;
+export const ROOM_TYPE_FORUM = 7;
+export const ROOM_TYPE_LINK = 8;
 
 export function useRoomIdParam(): string {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
@@ -67,15 +70,18 @@ export function useRoomSettings(roomId: string): RoomSettingsData {
   };
 }
 
-/** The pages a room has: General for all, Encryption for text, Voice for voice, Permissions, and
- * Notifications for anything that can notify (not a section, whose mute is a row). */
-export function roomPages(room: Pick<SpaceRoom, 'type'> | undefined): RoomSettingsPageId[] {
+/** The pages a room has: General for all, Posts for a forum, Encryption for text, Voice for
+ * voice, Permissions, Integrations where the viewer manages webhooks or bridges, and
+ * Notifications for anything that can notify (not a section, whose mute is a row, nor a link). */
+export function roomPages(room: Pick<SpaceRoom, 'type'> | undefined, opts: { integrations?: boolean } = {}): RoomSettingsPageId[] {
   if (!room || room.type === ROOM_TYPE_THREAD) return ['notifications'];
   const pages: RoomSettingsPageId[] = ['general'];
+  if (room.type === ROOM_TYPE_FORUM) pages.push('forum');
   if (room.type === ROOM_TYPE_TEXT) pages.push('encryption');
   if (room.type === ROOM_TYPE_VOICE) pages.push('voice');
   pages.push('permissions');
-  if (room.type !== ROOM_TYPE_SECTION) pages.push('notifications');
+  if (opts.integrations) pages.push('integrations');
+  if (room.type !== ROOM_TYPE_SECTION && room.type !== ROOM_TYPE_LINK) pages.push('notifications');
   return pages;
 }
 
@@ -83,5 +89,13 @@ export function roomPages(room: Pick<SpaceRoom, 'type'> | undefined): RoomSettin
 export function roomLabel(room: Pick<SpaceRoom, 'type' | 'name'> | undefined): string {
   if (!room) return '';
   if (room.type === ROOM_TYPE_SECTION) return room.name || t('space.section');
-  return `${room.type === ROOM_TYPE_VOICE ? '🔊 ' : '#'}${room.name || t('intro.roomFallback')}`;
+  return `${room.type === ROOM_TYPE_VOICE ? '🔊 ' : room.type === ROOM_TYPE_FORUM || room.type === ROOM_TYPE_LINK ? '' : '#'}${room.name || t('intro.roomFallback')}`;
+}
+
+/** Whether the viewer has an Integrations page here (webhooks, bridges). */
+export function useRoomIntegrations(data: Pick<RoomSettingsData, 'spaceId' | 'roomId'>): boolean {
+  return useSolid(() => {
+    const room = data.spaceId ? spaces.spaceRoomsBySpaceId[data.spaceId]?.find((r) => r.id === data.roomId) : undefined;
+    return hasRoomIntegrations(data.spaceId, room);
+  }, [data.spaceId, data.roomId]);
 }

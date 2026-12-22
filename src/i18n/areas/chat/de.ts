@@ -5,6 +5,7 @@
  */
 export default {
   published: 'In den Räumen veröffentlicht, die diesem folgen',
+  forwarded: 'Weitergeleitet',
   listLabel: 'Nachrichten',
   loadFailed: 'Nachrichten konnten nicht geladen werden.',
   messageHint: 'Lange drücken für Aktionen, nach links wischen zum Antworten',

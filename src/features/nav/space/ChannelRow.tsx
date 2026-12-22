@@ -76,7 +76,7 @@ export const ChannelRow = memo(function ChannelRow({
       >
         <RoomTypeIcon
           voice={row.isVoice}
-          kind={row.type === ROOM_TYPE_FORUM ? 'forum' : row.type === ROOM_TYPE_LINK ? 'link' : undefined}
+          kind={row.type === ROOM_TYPE_FORUM ? 'forum' : row.type === ROOM_TYPE_LINK ? 'link' : row.announcement ? 'announcement' : undefined}
           e2ee={row.e2ee}
           isPrivate={row.isPrivate}
           color={fg}

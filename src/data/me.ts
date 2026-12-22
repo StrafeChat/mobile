@@ -48,6 +48,7 @@ export function selfPresence(): UserPresence {
     status: p?.status ?? 'offline',
     ...(p?.custom_status ? { custom_status: p.custom_status } : {}),
     ...(activities ? { activities } : {}),
+    ...(p?.listening ? { listening: { ...p.listening } } : {}),
   };
 }
 
@@ -69,6 +70,8 @@ export interface InstanceInfo {
   instanceAdmin: boolean;
   /** Accounts may keep recent activity on their profile (/users/@me/recent-activity). */
   recentActivity: boolean;
+  /** A space can start from a Discord server template (POST /spaces `template`). */
+  discordTemplates: boolean;
 }
 
 /** What the app knows about its instance. Re-renders when /, or /instance/me, answers. */
@@ -83,6 +86,7 @@ export function useInstance(): InstanceInfo {
     emailEnabled: instance.email.enabled,
     instanceAdmin: instance.instanceAdmin,
     recentActivity: instance.recentActivity,
+    discordTemplates: instance.discordTemplates,
   }));
 }
 

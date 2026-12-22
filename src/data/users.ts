@@ -48,6 +48,7 @@ export function presenceOf(userId: string): UserPresence {
     status: p?.status ?? 'offline',
     ...(p?.custom_status ? { custom_status: p.custom_status } : {}),
     ...(activities ? { activities } : {}),
+    ...(p?.listening ? { listening: { ...p.listening } } : {}),
   };
 }
 

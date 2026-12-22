@@ -199,4 +199,6 @@ export default {
     loadFailed: 'Dein Profil in diesem Space konnte nicht geladen werden',
     editMain: 'Hauptprofil bearbeiten',
   },
+  webhooksTitle: "Webhooks",
+  connectionsReturn: "Die Anmeldung öffnet sich im Browser. Komm danach hierher zurück.",
 };

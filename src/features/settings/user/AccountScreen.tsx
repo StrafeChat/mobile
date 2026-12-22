@@ -196,6 +196,25 @@ export function AccountScreen() {
     }
   }
 
+  /** Clearing the avatar puts the default one back; nothing is uploaded. */
+  async function removeAvatar() {
+    if (avatarBusy) return;
+    setMediaError('');
+    setAvatarBusy(true);
+    try {
+      const res = await patchMe({ avatar: '' });
+      superseded.current = true;
+      applyProfile(res);
+      // toAuthUser leaves an empty avatar out, and the store merges: say undefined outright.
+      const u = auth.user;
+      if (u) setAuthUser({ ...u, avatar: res.avatar || undefined });
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : t('settings.profile.saveFailed'));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   async function logOut(everywhere: boolean) {
     const ok = await confirmDialog({
       title: everywhere ? t('mobile.settings.logOutEverywhere') : t('settings.profile.logOut'),
@@ -263,6 +282,19 @@ export function AccountScreen() {
           </Text>
         ) : null}
       </MediaHeader>
+      {me?.avatar ? (
+        <View style={{ alignItems: 'flex-start', paddingHorizontal: 12, paddingTop: 8 }}>
+          <Button
+            title={t('settings.profile.removeAvatar')}
+            icon="trash"
+            variant="ghost"
+            size="sm"
+            disabled={avatarBusy}
+            onPress={() => void removeAvatar()}
+            testID="account-remove-avatar"
+          />
+        </View>
+      ) : null}
 
       <SectionTitle title={t('settings.profile.detailsTitle')} />
       <FormCard style={{ marginBottom: 16 }}>
@@ -303,6 +335,7 @@ export function AccountScreen() {
             <Text variant="label">{t('settings.profile.bio')}</Text>
             <SegmentedControl
               size="sm"
+              style={{ flexShrink: 1 }}
               value={bioTab}
               onChange={setBioTab}
               accessibilityLabel={t('settings.profile.bio')}

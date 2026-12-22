@@ -3,7 +3,8 @@
  * one screen - /create-space opens on Create, /join-space on Join).
  *
  * Create: a name (required, max 100) and a description (optional, max 500); POST /spaces, store
- * it, and show its rooms. Join: an invite link from any Strafe instance, a code, or
+ * it, and show its rooms. Where the instance offers it, a Discord server template can fill the new
+ * space with sections, rooms and roles. Join: an invite link from any Strafe instance, a code, or
  * `code@instance` for a space hosted elsewhere - with Paste for the clipboard - which opens the
  * invite preview. A link from another instance becomes `code@thatinstance` (invites.ts).
  */
@@ -13,12 +14,14 @@ import * as Clipboard from 'expo-clipboard';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
-import { createSpace } from '@web/api/spaces';
+import { createSpace, type DiscordTemplatePreview } from '@web/api/spaces';
 import { addOrUpdateSpace } from '@web/stores/spaces';
+import { useInstance } from '@/data';
 import { useTheme } from '@/theme';
 import { Button, Header, Input, SegmentedControl, Text } from '@/ui';
 import { errorMessage } from '../actions';
 import { inviteCodeFromAnyInput } from '../invites';
+import { DiscordTemplatePicker } from './DiscordTemplate';
 import { goBack, goToSpace, replaceRoute } from '../navigation';
 
 export type CreateSpaceMode = 'create' | 'join';
@@ -26,6 +29,9 @@ export type CreateSpaceMode = 'create' | 'join';
 function CreateForm() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const { discordTemplates } = useInstance();
+  const [withTemplate, setWithTemplate] = useState(false);
+  const [template, setTemplate] = useState<DiscordTemplatePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,7 +44,11 @@ function CreateForm() {
     }
     setLoading(true);
     try {
-      const space = await createSpace({ name: n, description: description.trim() || undefined });
+      const space = await createSpace({
+        name: n,
+        description: description.trim() || undefined,
+        ...(template ? { template: { source: 'discord' as const, code: template.code } } : {}),
+      });
       addOrUpdateSpace(space);
       goToSpace(space.id, { fromScreen: true });
     } catch (err) {
@@ -75,7 +85,34 @@ function CreateForm() {
         returnKeyType="done"
         onSubmitEditing={() => void submit()}
       />
-      <Button title={t('createSpace.submit')} fullWidth loading={loading} disabled={!name.trim()} onPress={() => void submit()} />
+      {discordTemplates ? (
+        withTemplate ? (
+          <>
+            <DiscordTemplatePicker
+              preview={template}
+              disabled={loading}
+              onChange={(p) => {
+                setTemplate(p);
+                // The template's name, unless one was typed.
+                if (p) setName((cur) => (cur.trim() ? cur : p.name.slice(0, 100)));
+              }}
+            />
+            <Button
+              title={t('createSpace.template.remove')}
+              variant="ghost"
+              size="sm"
+              disabled={loading}
+              onPress={() => {
+                setWithTemplate(false);
+                setTemplate(null);
+              }}
+            />
+          </>
+        ) : (
+          <Button title={t('createSpace.template.start')} icon="fa-brands fa-discord" variant="outline" fullWidth disabled={loading} onPress={() => setWithTemplate(true)} testID="start-from-template" />
+        )
+      ) : null}
+      <Button title={t('createSpace.submit')} fullWidth loading={loading} disabled={!name.trim() || (withTemplate && !template)} onPress={() => void submit()} />
     </View>
   );
 }

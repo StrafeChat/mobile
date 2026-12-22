@@ -101,7 +101,7 @@ import { auth } from '@web/stores/auth';
 import { registerUserIdentity } from '@web/stores/federationIds';
 import { onStargateEvent } from '@web/services/stargate/client';
 import { audioConstraints, setVoiceSettings, voiceSettings } from '@web/stores/voiceSettings';
-import { comboFromEvent, hasStrongModifier, isTextEntry } from '@web/stores/keybinds';
+import { comboFromEvent, comboMainKey, comboTypesText, isTextEntry } from '@web/stores/keybinds';
 import { voicePermsFor } from '@web/lib/voice/perms';
 import { createSpeakingDetector, ownLevel, receiverLevel, receiverLevelsSupported, speakingPollMs } from '@web/lib/voice/speaking';
 import { createMicPipeline, createVadGate, createVoiceAudioContext, type MicPipeline } from '@/platform/voice/micPipeline';
@@ -148,6 +148,8 @@ export interface VoiceSession {
   error: string | null;
   /** Bitrate the room asked for (bits per second). */
   bitrate: number;
+  /** Voice server region hosting this call, when multi-region voice is configured. */
+  region: string | null;
   /** Media is end-to-end encrypted (always true once connected - see joinVoiceRoom). */
   encrypted: boolean;
   /** Participants we hold a media key for, by LiveKit identity. Anyone connected but
@@ -268,6 +270,7 @@ const idleSession: VoiceSession = {
   videoBlocked: false,
   error: null,
   bitrate: 64_000,
+  region: null,
   encrypted: false,
   keyed: [],
 };
@@ -1248,6 +1251,7 @@ export async function joinVoiceRoom(roomId: string, opts: { video?: boolean } = 
       serverDeaf: res.state.deaf,
       suppress: res.state.suppress,
       bitrate: res.bitrate,
+      region: res.region && res.region !== 'default' ? res.region : null,
     });
   });
 
@@ -2182,27 +2186,46 @@ export function clearVoice(): void {
 
 // ---- push to talk + settings reactions ----------------------------------------------------
 
-function pttMainKey(combo: string): string {
-  const parts = combo.split('+');
-  return parts[parts.length - 1] ?? '';
-}
-
-/** Keys that edit a text field besides single characters: a dead key composing one, Space,
- * Enter, Tab and the deletions. F-keys, Insert, Pause and the like type nothing. */
-const TEXT_EDITING_KEYS = new Set(['Space', 'Enter', 'Backspace', 'Delete', 'Tab', 'Dead']);
-
-function pttKeyTypesText(combo: string): boolean {
-  const main = pttMainKey(combo);
-  return main.length === 1 || TEXT_EDITING_KEYS.has(main);
-}
-
 function keyMatchesPtt(e: KeyboardEvent): boolean {
   const combo = voiceSettings.pttKey;
   if (!combo) return false;
   return comboFromEvent(e) === combo;
 }
 
-/** Global push-to-talk listeners. Returns a disposer. */
+function pressPtt(): void {
+  window.clearTimeout(live.pttReleaseTimer);
+  if (live.pttHeld) return;
+  live.pttHeld = true;
+  refreshGate();
+}
+
+function releasePtt(): void {
+  window.clearTimeout(live.pttReleaseTimer);
+  live.pttReleaseTimer = window.setTimeout(() => {
+    live.pttHeld = false;
+    refreshGate();
+  }, voiceSettings.pttReleaseMs);
+}
+
+/** The key is down as the desktop shell sees it, whichever window has focus. */
+let pttDownInShell = false;
+
+/**
+ * The push-to-talk key reported by the desktop shell (stores/globalShortcuts). `ignore` leaves
+ * a press to the page's own listener below - it knows whether the key is being typed into a
+ * message - while still remembering that the key is down, so holding it across a switch to
+ * another window keeps talking.
+ */
+export function setShellPtt(down: boolean, ignore = false): void {
+  pttDownInShell = down;
+  if (!down) {
+    if (live.pttHeld) releasePtt();
+  } else if (!ignore && effectiveInputMode() === 'ptt' && live.room) {
+    pressPtt();
+  }
+}
+
+/** Push-to-talk listeners for this window. Returns a disposer. */
 export function initPushToTalk(): () => void {
   const onDown = (e: KeyboardEvent) => {
     if (effectiveInputMode() !== 'ptt' || !live.room) return;
@@ -2213,31 +2236,19 @@ export function initPushToTalk(): () => void {
     // F-key, Insert, Pause) has no use in a text field and keeps working wherever focus is,
     // as any key does on a slider or checkbox: the composer holds focus through a call, so
     // ignoring those too left the microphone shut with no sign why.
-    const pttKey = voiceSettings.pttKey;
-    if (pttKeyTypesText(pttKey) && isTextEntry(e.target) && !hasStrongModifier(pttKey)) return;
+    if (comboTypesText(voiceSettings.pttKey) && isTextEntry(e.target)) return;
     e.preventDefault();
-    window.clearTimeout(live.pttReleaseTimer);
-    if (!live.pttHeld) {
-      live.pttHeld = true;
-      refreshGate();
-    }
-  };
-  const release = () => {
-    window.clearTimeout(live.pttReleaseTimer);
-    live.pttReleaseTimer = window.setTimeout(() => {
-      live.pttHeld = false;
-      refreshGate();
-    }, voiceSettings.pttReleaseMs);
+    pressPtt();
   };
   const onUp = (e: KeyboardEvent) => {
     if (!live.pttHeld) return;
     let key = e.key;
     if (key === ' ') key = 'Space';
     else if (key.length === 1) key = key.toUpperCase();
-    if (key === pttMainKey(voiceSettings.pttKey) || ['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) release();
+    if (key === comboMainKey(voiceSettings.pttKey) || ['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) releasePtt();
   };
   const onBlur = () => {
-    if (live.pttHeld) release();
+    if (live.pttHeld && !pttDownInShell) releasePtt();
   };
   window.addEventListener('keydown', onDown);
   window.addEventListener('keyup', onUp);

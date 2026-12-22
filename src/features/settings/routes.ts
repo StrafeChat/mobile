@@ -13,6 +13,7 @@ export const USER_SETTINGS_SECTIONS = [
   'account',
   // Your nickname, avatar and profile in each space (the web's SpaceProfilesSettingsPage).
   'spaceProfiles',
+  'connections',
   'security',
   'devices',
   // Mobile only: blocked people and the privacy switches the web spreads over other pages.
@@ -82,7 +83,7 @@ export function spaceRolePath(spaceId: string, roleId: string): string {
 }
 
 /** Room (channel / section) settings pages. The web calls Permissions `overrides`. */
-export const ROOM_SETTINGS_PAGES = ['general', 'encryption', 'voice', 'permissions', 'notifications'] as const;
+export const ROOM_SETTINGS_PAGES = ['general', 'forum', 'encryption', 'voice', 'permissions', 'integrations', 'notifications'] as const;
 export type RoomSettingsPageId = (typeof ROOM_SETTINGS_PAGES)[number];
 
 const ROOM_PAGE_ALIASES: Record<string, RoomSettingsPageId> = { overrides: 'permissions', notify: 'notifications' };

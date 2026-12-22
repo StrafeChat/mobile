@@ -27,6 +27,7 @@
  * The first-unread and E2EE rows are found among the messages actually drawn, as the web's
  * are (it indexed the raw list until it collapsed blocked runs too).
  */
+import { messageMentionsUser } from '@web/lib/mentionsUser';
 import { messageIdGt } from '@web/stores/readState';
 import { isSnowflakeId } from './constants';
 
@@ -43,6 +44,7 @@ export interface ListMessage {
   pending?: boolean;
   mention_everyone?: boolean;
   mentions?: string[];
+  mention_roles?: string[];
   /** Who the row shows as, for grouping (lib/webhookMessages messageAuthorKey): set for a
    * webhook's or bridge's message, whose sender alone does not say it (one webhook posts under
    * many names). Absent: the sender. */
@@ -68,7 +70,7 @@ export type MessageListItem =
       showHeader: boolean;
       /** A header row that is not the first row (takes the group spacing above it). */
       groupStart: boolean;
-      /** @everyone/@here or a direct mention of the viewer (tint + left bar). */
+      /** @everyone/@here, the viewer or a role they hold (tint + left bar). */
       mentionsMe: boolean;
       system: boolean;
       pending: boolean;
@@ -78,6 +80,8 @@ export interface BuildMessageListInput {
   /** Oldest first, as stores/messages keeps them. */
   messages: readonly ListMessage[];
   currentUserId: string | null;
+  /** The roles the viewer holds in the room's space (none outside one). */
+  heldRoleIds?: readonly string[];
   isBlocked: (userId: string) => boolean;
   /** Runs of blocked messages the reader opened, by the run's first message id. */
   shownBlockedRuns?: ReadonlySet<string>;
@@ -150,14 +154,6 @@ export function shouldShowHeader(msg: ListMessage, prev: ListMessage | undefined
 export function shouldShowDateHeader(msg: ListMessage, prev: ListMessage | undefined): boolean {
   if (!prev) return true;
   return new Date(prev.created_at).toDateString() !== new Date(msg.created_at).toDateString();
-}
-
-/** Whether a message pings the viewer - the server-authoritative mention_everyone / mentions
- * (which include the author's own id when they @mention themselves). */
-export function mentionsUser(msg: ListMessage, userId: string | null): boolean {
-  if (!userId) return false;
-  if (msg.mention_everyone === true) return true;
-  return msg.mentions?.some((m) => String(m) === userId) ?? false;
 }
 
 /** Index of the first message that was unread on entry, or -1 (also when dismissed). */
@@ -281,7 +277,7 @@ export function buildMessageList(input: BuildMessageListInput): MessageListModel
       senderId: msg.sender_id,
       showHeader,
       groupStart: showHeader && !!prev,
-      mentionsMe: mentionsUser(msg, input.currentUserId),
+      mentionsMe: !!input.currentUserId && messageMentionsUser(msg, input.currentUserId, input.heldRoleIds),
       system: !!msg.system_type,
       pending: msg.pending === true,
     });

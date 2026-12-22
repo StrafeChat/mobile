@@ -159,11 +159,13 @@ function ShowCodeView({ code }: { code: string }) {
 function EnterCodeView({
   error,
   initialValue,
+  unlocking,
   onSubmitted,
 }: {
   error: string | null;
   /** The code that was just refused, so one wrong character can be fixed in place. */
   initialValue: string;
+  unlocking?: boolean;
   onSubmitted: (code: string) => void;
 }) {
   const [value, setValue] = useState(initialValue);
@@ -228,10 +230,10 @@ function EnterCodeView({
         error={(malformed ? t('recovery.codeMalformed') : error) || undefined}
         inputStyle={{ fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), letterSpacing: 1.5, textAlign: 'center', writingDirection: 'ltr' }}
       />
-      <Button title={t('recovery.restore')} disabled={!complete} loading={checking} fullWidth onPress={() => void submit()} />
+      <Button title={t(unlocking ? 'recovery.unlock' : 'recovery.restore')} disabled={!complete} loading={checking} fullWidth onPress={() => void submit()} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button title={t('recovery.later')} variant="outline" style={{ flex: 1 }} onPress={closingKeyboard(() => cancelRecoveryPrompt('dismissed'))} />
-        <Button title={t('recovery.lostCode')} variant="ghost" style={{ flex: 1 }} onPress={closingKeyboard(() => cancelRecoveryPrompt('lostCode'))} />
+        {unlocking ? null : <Button title={t('recovery.lostCode')} variant="ghost" style={{ flex: 1 }} onPress={closingKeyboard(() => cancelRecoveryPrompt('lostCode'))} />}
       </View>
     </View>
   );
@@ -283,20 +285,36 @@ function EnterPinView({ error, onSubmitted }: { error: string | null; onSubmitte
   );
 }
 
-function titleFor(kind: RecoveryPromptKind): { title: string; description: string } {
+/** What the sheet is asking, from the pending prompt. */
+interface PromptView {
+  kind: RecoveryPromptKind;
+  code: string;
+  /** A passphrase opens this backup too (or is about to). */
+  withPassphrase?: boolean;
+  /** Asked for the secret to change something, not to restore messages. */
+  unlocking?: boolean;
+  /** From settings: straight to choosing how the backup unlocks, without the welcome. */
+  startAtChoice?: boolean;
+}
+
+function titleFor({ kind, withPassphrase, unlocking }: PromptView): { title: string; description: string } {
   switch (kind) {
     case 'showCode':
-      return { title: t('recovery.createTitle'), description: t('recovery.createBody') };
+      return withPassphrase
+        ? { title: t('recovery.createSpareTitle'), description: t('recovery.createSpareBody') }
+        : { title: t('recovery.createTitle'), description: t('recovery.createBody') };
     case 'choosePassphrase':
-    case 'setupIntro': return { title: t('recovery.setup.passphraseTitle'), description: '' };
+    case 'setupIntro':
+      return { title: t('recovery.setup.passphraseTitle'), description: '' };
     case 'enterCode':
-      return { title: t('recovery.restoreTitle'), description: t('recovery.restoreBody') };
+      if (unlocking) return { title: t('recovery.unlockTitle'), description: t('recovery.unlockBody') };
+      return { title: t('recovery.restoreTitle'), description: t(withPassphrase ? 'recovery.restoreBodyPassphrase' : 'recovery.restoreBody') };
     default:
       return { title: t('recovery.migrateTitle'), description: t('recovery.migrateBody') };
   }
 }
 
-function SetupPassphraseView({ choice }: { choice: boolean }) {
+function SetupPassphraseView({ choice, welcome }: { choice: boolean; welcome: boolean }) {
   const [choosing, setChoosing] = useState(!choice);
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
@@ -304,7 +322,7 @@ function SetupPassphraseView({ choice }: { choice: boolean }) {
   const complete = !problem && first === second;
   const submit = (secret: string) => { Keyboard.dismiss(); submitRecoveryPrompt(secret); };
   return <View style={{ gap: 14 }}>
-    {choice ? <><Text weight="semibold">{t('recovery.setup.welcomeTitle')}</Text><Text>{t('recovery.setup.backupBody')}</Text><Text tone="muted">{t('recovery.setup.backupLocked')}</Text></> : null}
+    {choice ? <>{welcome ? <Text weight="semibold">{t('recovery.setup.welcomeTitle')}</Text> : null}<Text>{t('recovery.setup.backupBody')}</Text><Text tone="muted">{t('recovery.setup.backupLocked')}</Text></> : null}
     {!choosing ? <>
       <Button fullWidth title={t('recovery.setup.choicePassphrase')} onPress={() => setChoosing(true)} />
       <Button fullWidth variant="secondary" title={t('recovery.setup.choiceCode')} onPress={() => submit('')} />
@@ -320,10 +338,10 @@ function SetupPassphraseView({ choice }: { choice: boolean }) {
     <Button variant="ghost" title={t('recovery.later')} onPress={closingKeyboard(() => cancelRecoveryPrompt('dismissed'))} />
   </View>;
 }
-function EnterSecretView({ error, initialValue, onSubmitted }: { error: string | null; initialValue: string; onSubmitted: (code: string) => void }) {
+function EnterSecretView({ error, initialValue, unlocking, onSubmitted }: { error: string | null; initialValue: string; unlocking?: boolean; onSubmitted: (code: string) => void }) {
   const [codeOnly, setCodeOnly] = useState(false);
   const [secret, setSecret] = useState('');
-  if (codeOnly) return <><EnterCodeView error={error} initialValue={initialValue} onSubmitted={onSubmitted} /><Button variant="ghost" title={t('recovery.usePassphraseInstead')} onPress={() => setCodeOnly(false)} /></>;
+  if (codeOnly) return <><EnterCodeView error={error} initialValue={initialValue} unlocking={unlocking} onSubmitted={onSubmitted} /><Button variant="ghost" title={t('recovery.usePassphraseInstead')} onPress={() => setCodeOnly(false)} /></>;
   return <View style={{ gap: 14 }}>
     <Input label={t('recovery.passphrase')} value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" error={error ?? undefined} />
     <Button fullWidth title={t('recovery.unlock')} disabled={!secret} onPress={() => { Keyboard.dismiss(); onSubmitted(''); submitRecoveryPrompt(JSON.stringify({ kind: 'passphrase', secret })); }} />
@@ -333,9 +351,11 @@ function EnterSecretView({ error, initialValue, onSubmitted }: { error: string |
 }
 
 export function RecoveryHost() {
-  const prompt = useSolid(() => {
+  const prompt = useSolid((): PromptView | null => {
     const p = recoveryPrompt.pending;
-    return p ? { kind: p.kind, code: p.code ?? '', withPassphrase: p.withPassphrase } : null;
+    return p
+      ? { kind: p.kind, code: p.code ?? '', withPassphrase: p.withPassphrase, unlocking: p.purpose === 'unlock', startAtChoice: p.startAtChoice }
+      : null;
   });
   const lastError = useSolid(() => recoveryPrompt.lastSubmitError);
   const storeError = useSolid(() => !!recoveryPrompt.e2eeStoreError || !!recoveryPrompt.e2eeEnvironmentError);
@@ -351,8 +371,8 @@ export function RecoveryHost() {
    * at that moment, so a later count means the operation it started has ended.
    */
   const [busy, setBusy] = useState<{ kind: RecoveryPromptKind; settled: number } | null>(null);
-  const shown = useRef<{ kind: RecoveryPromptKind; code: string; withPassphrase?: boolean } | null>(null);
-  if (prompt) shown.current = { kind: prompt.kind, code: prompt.code, withPassphrase: prompt.withPassphrase };
+  const shown = useRef<PromptView | null>(null);
+  if (prompt) shown.current = prompt;
   /** The recovery code last submitted - offered back if the flow re-asks after a wrong code. */
   const lastCode = useRef('');
 
@@ -397,7 +417,7 @@ export function RecoveryHost() {
   const begin = (kind: RecoveryPromptKind) => setBusy({ kind, settled: keyBackupActivity.settled });
 
   const view = shown.current;
-  const head = view ? titleFor(view.kind) : null;
+  const head = view ? titleFor(view) : null;
 
   return (
     <Sheet
@@ -428,11 +448,12 @@ export function RecoveryHost() {
         ) : view?.kind === 'showCode' ? (
           <ShowCodeView key={view.code} code={view.code} />
         ) : view?.kind === 'setupIntro' || view?.kind === 'choosePassphrase' ? (
-          <SetupPassphraseView choice={view.kind === 'setupIntro'} />
+          <SetupPassphraseView key={view.kind} choice={view.kind === 'setupIntro'} welcome={!view.startAtChoice} />
         ) : view?.kind === 'enterCode' && view.withPassphrase ? (
-          <EnterSecretView error={lastError} initialValue={lastError ? lastCode.current : ''} onSubmitted={() => begin('enterCode')} />
+          <EnterSecretView unlocking={view.unlocking} error={lastError} initialValue={lastError ? lastCode.current : ''} onSubmitted={() => begin('enterCode')} />
         ) : view?.kind === 'enterCode' ? (
           <EnterCodeView
+            unlocking={view.unlocking}
             error={lastError}
             initialValue={lastError ? lastCode.current : ''}
             onSubmitted={(code) => {

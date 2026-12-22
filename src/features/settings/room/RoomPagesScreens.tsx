@@ -1,6 +1,7 @@
 /**
- * Room settings pages (SpaceRoomSettingsModal): General (name; topic and slowmode for text),
- * Encryption (the opt-in E2EE switch for space text rooms, with what it changes), Voice (user
+ * Room settings pages (SpaceRoomSettingsModal): General (name; topic, slowmode and the
+ * announcement switch for text; guidelines and post slowmode for a forum; the address of a link
+ * room), Encryption (the opt-in E2EE switch for space text rooms, with what it changes), Voice (user
  * limit and bitrate), and Notifications (the per-room notify mode and mute, RoomNotifyMenu's
  * options, which also serve PMs and groups).
  *
@@ -11,17 +12,18 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { formatDate, t } from '@web/i18n/t';
-import { patchSpaceRoom } from '@web/api/spaces';
+import { MAX_FORUM_GUIDELINES, patchSpaceRoom } from '@web/api/spaces';
 import { refreshSpaceRooms } from '@web/stores/spaces';
 import { refreshRoomWebhooks, webhooks } from '@web/stores/webhooks';
 import { roomBridges } from '@web/stores/bridges';
 import { canManageWebhooksIn } from '@web/lib/roomPerms';
+import { isForumRoom, isLinkRoom, normalizeLinkUrl } from '@web/lib/forum';
 import { rooms } from '@web/stores/rooms';
 import { NotifyModeAll, NotifyModeDefault, NotifyModeMentions, NotifyModeNone, isRoomMuted, muteRoom, setRoomNotifyMode, unmuteRoom } from '@web/lib/roomNotify';
 import { useSolid } from '@/bridge/solid';
 import { findPmRoom, findSpaceRoom, useRoomNotifySettings } from '@/data';
 import { useTheme } from '@/theme';
-import { Banner, Button, Icon, Input, ListSection, SegmentedControl, Select, Text, withAlpha } from '@/ui';
+import { Banner, Button, Icon, Input, ListSection, SegmentedControl, Select, Text, TextArea, ToggleRow, withAlpha } from '@/ui';
 import { LiveSlider } from '../components/LiveSlider';
 import { FormCard, Note, SettingItem, SettingToggle, choiceRows } from '../components/rows';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -54,12 +56,22 @@ function back(): void {
 function General({ data, setError }: { data: RoomSettingsData; setError: (m: string) => void }) {
   const room = data.room!;
   const isText = room.type === ROOM_TYPE_TEXT;
+  const isForum = isForumRoom(room);
+  const isLink = isLinkRoom(room);
+  const hasTopic = isText || isForum;
   const [name, setName] = useState(room.name ?? '');
   const [topic, setTopic] = useState(room.topic ?? '');
   const [slowmode, setSlowmode] = useState(String(room.slowmode_seconds ?? 0));
+  const wasAnnouncement = room.announcement === true;
+  const [announcement, setAnnouncement] = useState(wasAnnouncement);
+  const [linkUrl, setLinkUrl] = useState(room.link_url ?? '');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const dirty = name !== (room.name ?? '') || (isText && (topic !== (room.topic ?? '') || slowmode !== String(room.slowmode_seconds ?? 0)));
+  const dirty =
+    name !== (room.name ?? '') ||
+    (hasTopic && (topic !== (room.topic ?? '') || slowmode !== String(room.slowmode_seconds ?? 0))) ||
+    (isText && announcement !== wasAnnouncement) ||
+    (isLink && linkUrl !== (room.link_url ?? ''));
   useUnsavedGuard(dirty && data.canManageRooms && !done);
   useEffect(() => {
     if (done) back();
@@ -68,8 +80,13 @@ function General({ data, setError }: { data: RoomSettingsData; setError: (m: str
   async function save() {
     if (!data.spaceId || !data.canManageRooms) return;
     const slow = parseSlowmode(slowmode);
-    if (isText && slow === null) {
+    if (hasTopic && slow === null) {
       setError(t('roomSettings.slowmodeInvalid'));
+      return;
+    }
+    const url = isLink ? normalizeLinkUrl(linkUrl) : null;
+    if (isLink && !url) {
+      setError(t('linkRoom.invalidUrl'));
       return;
     }
     setBusy(true);
@@ -77,7 +94,9 @@ function General({ data, setError }: { data: RoomSettingsData; setError: (m: str
     try {
       await patchSpaceRoom(data.spaceId, room.id, {
         name: name.trim() || 'unnamed',
-        ...(isText ? { topic: topic.trim(), slowmode_seconds: slow ?? 0 } : {}),
+        ...(hasTopic ? { topic: topic.trim(), slowmode_seconds: slow ?? 0 } : {}),
+        ...(url ? { link_url: url } : {}),
+        ...(isText && announcement !== wasAnnouncement ? { announcement } : {}),
       });
       void refreshSpaceRooms(data.spaceId).catch(() => undefined);
       setDone(true);
@@ -91,12 +110,23 @@ function General({ data, setError }: { data: RoomSettingsData; setError: (m: str
   return (
     <FormCard>
       <Input label={t('createRoom.name')} value={name} onChangeText={setName} disabled={disabled} maxLength={100} testID="room-name" />
-      {isText ? (
+      {hasTopic ? (
         <>
-          <Input label={t('roomSettings.topic')} value={topic} placeholder={t('roomSettings.topicPlaceholder')} onChangeText={setTopic} disabled={disabled} maxLength={1024} />
+          {isForum ? (
+            <TextArea
+              label={t('forum.guidelines')}
+              value={topic}
+              placeholder={t('forum.settings.guidelinesPlaceholder')}
+              onChangeText={setTopic}
+              disabled={disabled}
+              maxLength={MAX_FORUM_GUIDELINES}
+            />
+          ) : (
+            <Input label={t('roomSettings.topic')} value={topic} placeholder={t('roomSettings.topicPlaceholder')} onChangeText={setTopic} disabled={disabled} maxLength={1024} />
+          )}
           <View style={{ gap: 8 }}>
             <Input
-              label={t('roomSettings.slowmode')}
+              label={isForum ? t('forum.settings.postSlowmode') : t('roomSettings.slowmode')}
               value={slowmode}
               onChangeText={setSlowmode}
               keyboardType="number-pad"
@@ -115,6 +145,40 @@ function General({ data, setError }: { data: RoomSettingsData; setError: (m: str
           </View>
         </>
       ) : null}
+      {isText ? (
+        <View style={{ gap: 6 }}>
+          {/* An announcement room is never end-to-end encrypted: what it publishes is copied out. */}
+          <ToggleRow
+            title={t('announcements.setting')}
+            subtitle={room.e2ee_enabled === true ? t('announcements.settingEncrypted') : t('announcements.settingHint')}
+            icon="bullhorn"
+            value={announcement}
+            onValueChange={setAnnouncement}
+            disabled={disabled || (room.e2ee_enabled === true && !announcement)}
+            testID="room-announcement"
+          />
+          {wasAnnouncement && !announcement ? (
+            <Text variant="caption" tone="warning">
+              {t('announcements.settingOffWarning')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {isLink ? (
+        <Input
+          label={t('linkRoom.url')}
+          value={linkUrl}
+          placeholder="https://"
+          onChangeText={setLinkUrl}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={2048}
+          disabled={disabled}
+          error={linkUrl.trim() && !normalizeLinkUrl(linkUrl) ? t('linkRoom.invalidUrl') : undefined}
+          testID="room-link-url"
+        />
+      ) : null}
       <Button title={t('roomSettings.save')} loading={busy} disabled={!data.canManageRooms || !dirty} onPress={() => void save()} testID="room-general-save" />
     </FormCard>
   );
@@ -132,6 +196,7 @@ function Encryption({ data, setError }: { data: RoomSettingsData; setError: (m: 
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const dirty = on !== stored;
+  const blockedByAnnouncement = room.announcement === true && !on;
   useEffect(() => {
     if (done) back();
   }, [done]);
@@ -187,9 +252,9 @@ function Encryption({ data, setError }: { data: RoomSettingsData; setError: (m: 
             </View>
           }
           title={t('room.groupSettings.e2ee')}
-          description={on ? t('roomSettings.e2eeOnHint') : t('roomSettings.e2eeOffHint')}
+          description={blockedByAnnouncement ? t('announcements.encryptionBlocked') : on ? t('roomSettings.e2eeOnHint') : t('roomSettings.e2eeOffHint')}
           value={on}
-          disabled={!data.canManageRooms || busy}
+          disabled={!data.canManageRooms || busy || blockedByAnnouncement}
           onValueChange={setOn}
           testID="room-e2ee"
         />

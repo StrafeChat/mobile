@@ -8,8 +8,8 @@ import '@/data/testing/webMocks';
 import { beforeEach, describe, expect, test } from '@jest/globals';
 import { setRooms } from '@web/stores/rooms';
 import { setMessages } from '@web/stores/messages';
-import { message, pm, resetStores, user } from '@/data/testing/fixtures';
-import { editTargetView, windowCovers } from '../hooks/useComposerTargets';
+import { ME, group, message, pm, resetStores, user } from '@/data/testing/fixtures';
+import { editTargetView, replyTargetView, windowCovers } from '../hooks/useComposerTargets';
 
 function load(ids: string[], flags: { older?: boolean; newer?: boolean } = {}) {
   setMessages('byRoom', 'r', ids.map((id) => message('r', id, '1')));
@@ -58,5 +58,22 @@ describe('the edited message', () => {
     expect(windowCovers('r', '20')).toBe(false);
     load(['temp-1']);
     expect(windowCovers('r', '20')).toBe(false);
+  });
+});
+
+describe('whether a reply can notify its author', () => {
+  beforeEach(() => {
+    setRooms({ rooms: [pm('r', user('1')), group('g', [user('1')])] });
+    for (const room of ['r', 'g']) setMessages('byRoom', room, [message(room, '10', '1'), message(room, '11', ME)]);
+  });
+
+  test('in a group: someone else, not yourself', () => {
+    expect(replyTargetView('g', '10').canMention).toBe(true);
+    expect(replyTargetView('g', '11').canMention).toBe(false);
+  });
+
+  test('not in a one-to-one PM (they are notified anyway), nor for a message not loaded', () => {
+    expect(replyTargetView('r', '10').canMention).toBe(false);
+    expect(replyTargetView('g', '99').canMention).toBe(false);
   });
 });

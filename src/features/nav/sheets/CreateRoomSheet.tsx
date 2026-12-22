@@ -1,7 +1,7 @@
 /**
  * Create a room (CreateSpaceRoomModal) or a section (CreateSpaceSectionModal).
  *
- * Room: Text or Voice, a name (max 100), end-to-end encryption for text rooms, and - an
+ * Room: Text, Voice, Forum or Link (with its address), a name (max 100), end-to-end encryption for text rooms, and - an
  * addition on the phone, where there is no "+" beside every section to aim with - a section
  * picker. It starts on the section the sheet was opened from, else the web's default: the
  * first section whose name contains "text" / "voice" for that type, else the top level.
@@ -12,13 +12,22 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '@web/i18n/t';
 import { createSpaceRoom } from '@web/api/spaces';
+import { normalizeLinkUrl } from '@web/lib/forum';
 import { refreshSpaceRooms, spaces } from '@web/stores/spaces';
 import { useSolid } from '@/bridge/solid';
 import { ROOM_TYPE_SECTION, ROOM_TYPE_TEXT, ROOM_TYPE_VOICE } from '@/data';
+import { ROOM_TYPE_FORUM, ROOM_TYPE_LINK } from '@/data/constants';
 import { Button, Checkbox, Input, SegmentedControl, Select, Sheet, Text } from '@/ui';
 import { errorMessage } from '../actions';
 
-type RoomKind = 'text' | 'voice';
+type RoomKind = 'text' | 'voice' | 'forum' | 'link';
+
+const KINDS: Record<RoomKind, { type: number; icon: string; label: string; hint: string }> = {
+  text: { type: ROOM_TYPE_TEXT, icon: 'fa-hashtag', label: 'createRoom.typeText', hint: 'createRoom.typeTextHint' },
+  voice: { type: ROOM_TYPE_VOICE, icon: 'fa-volume-high', label: 'createRoom.typeVoice', hint: 'createRoom.typeVoiceHint' },
+  forum: { type: ROOM_TYPE_FORUM, icon: 'fa-comments', label: 'createRoom.typeForum', hint: 'createRoom.typeForumHint' },
+  link: { type: ROOM_TYPE_LINK, icon: 'fa-link', label: 'createRoom.typeLink', hint: 'createRoom.typeLinkHint' },
+};
 
 /** The web's default parent: a section named like the room type, when the space still has one. */
 export function defaultParentSection(sections: readonly { id: string; name: string }[], kind: RoomKind): string | null {
@@ -49,6 +58,8 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkError, setLinkError] = useState('');
 
   const parent = picked !== undefined ? picked : (parentSectionId ?? defaultParentSection(sections, kind));
   const forcedName = parentSectionId ? sections.find((s) => s.id === parentSectionId)?.name : undefined;
@@ -67,13 +78,19 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
       setError(t('common.nameRequired'));
       return;
     }
+    const url = kind === 'link' ? normalizeLinkUrl(linkUrl) : null;
+    if (kind === 'link' && !url) {
+      setLinkError(t('linkRoom.invalidUrl'));
+      return;
+    }
     setLoading(true);
     try {
       await createSpaceRoom(spaceId, {
         name: n,
-        type: kind === 'voice' ? ROOM_TYPE_VOICE : ROOM_TYPE_TEXT,
+        type: KINDS[kind].type,
         ...(parent ? { parent_id: parent } : {}),
         ...(e2ee && kind === 'text' ? { e2ee_enabled: true } : {}),
+        ...(url ? { link_url: url } : {}),
       });
     } catch (err) {
       setError(errorMessage(err, 'createRoom.failed'));
@@ -105,12 +122,9 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
           value={kind}
           onChange={setKind}
           accessibilityLabel={t('createRoom.typeLabel')}
-          items={[
-            { id: 'text', label: t('createRoom.typeText'), icon: 'fa-hashtag', disabled: loading },
-            { id: 'voice', label: t('createRoom.typeVoice'), icon: 'fa-volume-high', disabled: loading },
-          ]}
+          items={(Object.keys(KINDS) as RoomKind[]).map((id) => ({ id, label: t(KINDS[id].label), icon: KINDS[id].icon, disabled: loading }))}
         />
-        <Text variant="caption">{kind === 'voice' ? t('createRoom.typeVoiceHint') : t('createRoom.typeTextHint')}</Text>
+        <Text variant="caption">{t(KINDS[kind].hint)}</Text>
         <Input
           label={t('createRoom.name')}
           value={name}
@@ -119,7 +133,7 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
             setError('');
           }}
           placeholder={kind === 'voice' ? t('createRoom.voicePlaceholder') : t('space.defaultRoom')}
-          leftIcon={kind === 'voice' ? 'fa-volume-high' : 'fa-hashtag'}
+          leftIcon={KINDS[kind].icon}
           maxLength={100}
           disabled={loading}
           error={error || undefined}
@@ -127,6 +141,24 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
           returnKeyType="done"
           onSubmitEditing={() => void submit()}
         />
+        {kind === 'link' ? (
+          <Input
+            label={t('linkRoom.url')}
+            value={linkUrl}
+            onChangeText={(v) => {
+              setLinkUrl(v);
+              setLinkError('');
+            }}
+            placeholder="https://"
+            keyboardType="url"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={2048}
+            disabled={loading}
+            error={linkError || undefined}
+            testID="create-room-link"
+          />
+        ) : null}
         {sections.length > 0 ? (
           <Select
             label={t('mobile.nav.section')}
@@ -148,7 +180,7 @@ export function CreateRoomSheet({ spaceId, parentSectionId, open, onRequestClose
         ) : null}
         <View style={styles.actions}>
           <Button title={t('common.cancel')} variant="outline" disabled={loading} onPress={onRequestClose} style={styles.flex} />
-          <Button title={t('createRoom.submit')} loading={loading} disabled={!name.trim()} onPress={() => void submit()} style={styles.flex} />
+          <Button title={t('createRoom.submit')} loading={loading} disabled={!name.trim() || (kind === 'link' && !linkUrl.trim())} onPress={() => void submit()} style={styles.flex} />
         </View>
       </View>
     </Sheet>

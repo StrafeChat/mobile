@@ -9,6 +9,8 @@
 import { useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { t } from '@web/i18n/t';
+import { spaces } from '@web/stores/spaces';
+import { useSolid } from '@/bridge/solid';
 import {
   pmStatusLine,
   useInstance,
@@ -20,6 +22,7 @@ import {
 } from '@/data';
 import { openAddPeopleSheet } from '@/features/nav';
 import { openRoomSettings } from '@/features/settings';
+import { hasRoomIntegrations } from '@/features/settings/room/integrations';
 import { useTheme } from '@/theme';
 import {
   Avatar,
@@ -46,7 +49,7 @@ import {
   openSearchScreen,
   openThreadsScreen,
 } from './navigation';
-import { openCreateThread, openRoomNotifySheet } from './presenters';
+import { openCreateThread, openFollowRoom, openRoomNotifySheet } from './presenters';
 import { leaveGroup, markRoomRead, openParentChannel, startOrJoinCall, toggleMembers, type RoomMode } from './roomActions';
 import { threadActionEntries } from './threads/threadActions';
 import { useStoredThread } from './threads/data';
@@ -101,6 +104,11 @@ export function RoomInfoSheet({ info, mode, open, onClose, onThreadDeleted }: Ro
   // A deleted account has no presence to show.
   const presence = usePresence(info.kind === 'pm' && !info.recipientDeleted ? info.otherUserId : null);
   const unread = useRoomUnreadCount(info.id, spaceId, info.kind);
+  // An announcement room can be followed into a room of your own (Discord's Follow).
+  const announcementIn = useSolid(() => {
+    const room = spaceId ? spaces.spaceRoomsBySpaceId[spaceId]?.find((r) => r.id === info.id) : undefined;
+    return room?.announcement === true ? (spaces.spaces.find((s) => s.id === spaceId)?.name ?? '') : null;
+  }, [spaceId, info.id]);
   const thread = useStoredThread(spaceId, info.kind === 'thread' ? info.id : '');
   /** Run after the sheet has closed, so what it opens doesn't fight the closing sheet. */
   const pending = useRef<(() => void) | null>(null);
@@ -118,7 +126,11 @@ export function RoomInfoSheet({ info, mode, open, onClose, onThreadDeleted }: Ro
   const canCall = info.callable && instance.voiceEnabled;
   // Manage Roles opens a room's settings too: its permission overrides live there (the web's
   // rule, and the room list's menu).
-  const canOpenSettings = abilities.canManageRooms || abilities.canManageRoles;
+  const integrations = useSolid(
+    () => hasRoomIntegrations(spaceId, spaceId ? spaces.spaceRoomsBySpaceId[spaceId]?.find((r) => r.id === info.id) : undefined),
+    [spaceId, info.id],
+  );
+  const canOpenSettings = abilities.canManageRooms || abilities.canManageRoles || integrations;
   const hero: ReactNode =
     info.kind === 'pm' && info.recipientDeleted ? (
       <Avatar name={info.name} user={info.otherUserId ?? null} size="xl" />
@@ -253,8 +265,17 @@ export function RoomInfoSheet({ info, mode, open, onClose, onThreadDeleted }: Ro
           </ListSection>
         ) : null}
 
-        {info.kind === 'text' && spaceId && (gates?.canCreatePublicThreads || canOpenSettings) ? (
+        {info.kind === 'text' && spaceId && (gates?.canCreatePublicThreads || canOpenSettings || announcementIn !== null) ? (
           <ListSection>
+            {announcementIn !== null ? (
+              <ListRow
+                title={t('announcements.follow')}
+                icon="bullhorn"
+                chevron
+                onPress={then(() => openFollowRoom({ roomId: info.id, roomName: info.name, spaceName: announcementIn }))}
+                testID="follow-room"
+              />
+            ) : null}
             {gates?.canCreatePublicThreads ? (
               <ListRow title={t('threads.new')} icon="plus" onPress={then(() => openCreateThread({ spaceId, roomId: info.id }))} />
             ) : null}

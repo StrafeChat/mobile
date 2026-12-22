@@ -12,14 +12,14 @@ import type { SpaceMember } from '@web/api/spaces';
 import { spaces, spaceRoles } from '@web/stores/spaces';
 import { spaceMembers, ensureSpaceMembers } from '@web/stores/spaceMembers';
 import { rooms } from '@web/stores/rooms';
-import { activityOf, customStatusOf, presence } from '@web/stores/presence';
+import { activityOf, listeningOf, customStatusOf, presence } from '@web/stores/presence';
 import { channelOverridesSource, memberNameColorHex } from '@web/lib/spacePermissions';
 import { t } from '@web/i18n/t';
 import { useSolid } from '@/bridge/solid';
 import { deepEqual, useDerived } from './derived';
 import { buildMemberList, isOnlineStatus, membersWhoCanView, type MemberListItem } from './memberList';
 import { holdsMessages } from './constants';
-import { playingLabel } from './activity';
+import { listeningLabel, playingLabel } from './activity';
 import { resolveProfile, resolveSpaceUser, type SpaceProfileFields } from './spaceProfileCompat';
 
 /** Whose members: a space (optionally narrowed to who can see one of its channels), or a group PM. */
@@ -117,6 +117,8 @@ export interface MemberRowView {
   subline?: string;
   /** The game's name when the line is what they are playing (the row sets it in bold). */
   playing?: string;
+  /** The song's title when the line is what they are listening to (no status, no game). */
+  listening?: string;
   roleIds: string[];
   /** A deleted account still listed until the list reloads: its menu offers only Copy User ID. */
   deleted?: boolean;
@@ -142,6 +144,7 @@ export function memberRowView(source: MemberSource, userId: string): MemberRowVi
   // one to the row's snapshot; the game only from the store (RoomMembersSidebar's rule).
   const custom = online ? customStatusOf(p.id, p.presence) : undefined;
   const playing = online && !custom ? activityOf(p.id)?.name : undefined;
+  const listening = online && !custom && !playing ? listeningOf(p.id)?.name : undefined;
   const roleIds = p.roles?.length ? [...p.roles] : [];
   const nameColor = memberNameColorHex(roleIds.length ? roleIds : undefined, roles);
   // A group's participants have no space profile; a space member's overlays their global one.
@@ -159,8 +162,9 @@ export function memberRowView(source: MemberSource, userId: string): MemberRowVi
     isOwner: ownerId != null && ownerId !== '' && ownerId === p.id,
     status: st ?? 'offline',
     online,
-    ...(online ? { subline: custom || (playing ? playingLabel(playing) : t(`presence.${st}`)) } : {}),
+    ...(online ? { subline: custom || (playing ? playingLabel(playing) : listening ? listeningLabel(listening) : t(`presence.${st}`)) } : {}),
     ...(playing ? { playing } : {}),
+    ...(listening ? { listening } : {}),
     roleIds,
     ...(view.deleted ? { deleted: true } : {}),
   };

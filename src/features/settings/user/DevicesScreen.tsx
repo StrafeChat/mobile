@@ -15,7 +15,14 @@ import { formatDate, t } from '@web/i18n/t';
 import { getBackupVersion, listOwnDevices, revokeDevice, type DeviceInfo } from '@web/api/devices';
 import { E2eeStoreUnusableError, getCurrentDeviceId, getMachine } from '@web/lib/e2ee/machine';
 import { getBackupStatus, getOwnFingerprint, hasLegacyPinBackup, type BackupStatus } from '@web/lib/e2ee';
-import { createBackupWithPrompt, importLegacyWithPrompt, regenerateBackupWithPrompt, restoreWithPrompt } from '@web/stores/e2eeBackup';
+import {
+  importLegacyWithPrompt,
+  regenerateBackupWithPrompt,
+  removePassphraseWithPrompt,
+  restoreWithPrompt,
+  setPassphraseWithPrompt,
+  setupBackupWithIntro,
+} from '@web/stores/e2eeBackup';
 import { setRecoveryPrompt } from '@web/stores/recoveryPrompt';
 import { confirmDialog } from '@web/stores/confirmDialog';
 import { auth } from '@web/stores/auth';
@@ -213,11 +220,31 @@ export function DevicesScreen() {
             testID="devices-backup-restore"
           />
         ) : null}
+        {/* A passphrase is a second way into the same backup: adding, changing or removing it
+            never touches the backup or its recovery code. */}
+        {backup?.exists ? (
+          <SettingItem
+            icon="brain"
+            title={backup.hasPassphrase ? t('settings.devices.backupChangePassphrase') : t('settings.devices.backupSetPassphrase')}
+            disabled={backupBusy}
+            onPress={() => void runBackupAction(setPassphraseWithPrompt)}
+            testID="devices-backup-passphrase"
+          />
+        ) : null}
+        {backup?.exists && backup.hasPassphrase ? (
+          <SettingItem
+            icon="trash"
+            title={t('settings.devices.backupRemovePassphrase')}
+            disabled={backupBusy}
+            onPress={() => void runBackupAction(removePassphraseWithPrompt)}
+            testID="devices-backup-passphrase-remove"
+          />
+        ) : null}
         <SettingItem
           icon={backup?.exists ? 'arrows-rotate' : 'plus'}
           title={backup?.exists ? t('settings.devices.backupReplace') : t('settings.devices.backupSetup')}
           disabled={backupBusy}
-          onPress={() => void runBackupAction(backup?.exists ? regenerateBackupWithPrompt : createBackupWithPrompt)}
+          onPress={() => void runBackupAction(backup?.exists ? regenerateBackupWithPrompt : (id) => setupBackupWithIntro(id, { startAtChoice: true }))}
           testID="devices-backup-setup"
         />
         {legacy ? (

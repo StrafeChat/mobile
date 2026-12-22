@@ -11,6 +11,7 @@ import { AddFriendSheet } from './AddFriendSheet';
 import { CreateRoomSheet, CreateSectionSheet } from './CreateRoomSheet';
 import { CustomStatusSheet } from './CustomStatusSheet';
 import { AddPeopleSheet, CreateGroupSheet } from './FriendPickerSheets';
+import { FolderSheet } from './FolderSheet';
 import { InviteSheet } from './InviteSheet';
 import { closeNavSheet, navSheetStore, type NavSheet } from './store';
 
@@ -72,5 +73,7 @@ function NavSheetsHost() {
       return <AddFriendSheet key={key} {...props} />;
     case 'customStatus':
       return <CustomStatusSheet key={key} {...props} />;
+    case 'folder':
+      return <FolderSheet key={key} folderId={sheet.folderId} {...props} />;
   }
 }

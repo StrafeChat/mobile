@@ -64,6 +64,7 @@ import {
   restoreAfterFailedSend,
   setDraft,
   setEditText,
+  setReplyMention,
   setSendError,
   takeFocusRequest,
 } from './state';
@@ -75,11 +76,11 @@ import { readableToWire, wireToReadable } from './logic/wireText';
 import { deleteBackward } from './logic/backspace';
 import { useComposerContext } from './hooks/useComposerContext';
 import { useEmojiCatalog } from './hooks/useEmojiCatalog';
-import { useEditTarget, useReplyTarget } from './hooks/useComposerTargets';
+import { replyTargetView, useEditTarget, useReplyTarget } from './hooks/useComposerTargets';
 import { useEncryptionEngineFailed } from './hooks/useEncryptionEngineFailed';
 import { useVoiceRecorder } from './hooks/useVoiceRecorder';
 import { AutocompleteList } from './components/AutocompleteList';
-import { ComposerNotice, ContextStrip, ErrorLine, SendButton } from './components/ComposerParts';
+import { ComposerNotice, ContextStrip, ErrorLine, ReplyMentionToggle, SendButton } from './components/ComposerParts';
 import type { EmojiPick } from './components/EmojiPicker';
 import { ExpressionPanel } from './panel/ExpressionPanel';
 import { useExpressionPanel } from './panel/useExpressionPanel';
@@ -344,13 +345,14 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
     if (uid) removeTyping(roomId, uid);
     typing.reset();
     const files = queue.take();
-    const replyTo = composerFor(roomId).replyTo;
+    const { replyTo, replyMention } = composerFor(roomId);
+    const notify = replyMention && replyTo !== null && replyTargetView(roomId, replyTo).canMention;
     textRef.current = '';
     setText('');
     clearAfterSend(roomId);
     setLocalError('');
     try {
-      const sent = await sendMessage(roomId, wire, replyTo ?? undefined, asWebPendingAttachments(files));
+      const sent = await sendMessage(roomId, wire, replyTo ?? undefined, asWebPendingAttachments(files), notify);
       if (sent === null) throw new NotSentError();
       dismissNewHeader(roomId);
       if (inSpace) {
@@ -362,7 +364,7 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
       console.warn('[composer] send failed', err);
       startSlowmode(roomId, retryAfterSeconds(err));
       queue.restore(files);
-      restoreAfterFailedSend(roomId, { text: raw, replyTo }, sendErrorText(err));
+      restoreAfterFailedSend(roomId, { text: raw, replyTo, replyMention }, sendErrorText(err));
       haptics.error();
     }
   };
@@ -540,6 +542,13 @@ function ComposerBody({ roomId, spaceId, canAttach, canMentionEveryone, customEm
                 name={replyTarget.name}
                 preview={replyTarget.preview}
                 {...(replyTarget.loaded ? { onPress: () => void jumpToMessage(roomId, replyTarget.id), pressHint: t('messages.replyJump') } : {})}
+                {...(replyTarget.canMention
+                  ? {
+                      trailing: (
+                        <ReplyMentionToggle name={replyTarget.name} on={st.replyMention} onToggle={() => setReplyMention(roomId, !st.replyMention)} />
+                      ),
+                    }
+                  : {})}
                 onCancel={() => cancelReply(roomId)}
                 cancelLabel={t('composer.cancelReply')}
                 testID="composer-reply-strip"

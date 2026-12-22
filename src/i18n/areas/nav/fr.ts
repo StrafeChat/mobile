@@ -36,4 +36,5 @@ export default {
   viewProfile: 'Voir le profil',
   waiting_one: '{{count}} nouvelle notification',
   waiting_other: '{{count}} nouvelles notifications',
+  themesNoCss: "L'application mobile utilise les couleurs du thème. Les thèmes avec leur propre CSS s'affichent en entier sur le web et l'application de bureau.",
 };

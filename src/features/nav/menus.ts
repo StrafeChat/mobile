@@ -49,10 +49,12 @@ import {
   setSectionMuted,
   setThreadJoined,
 } from './actions';
+import { spacePlaceEntries } from './folders';
 import { roomLink } from './invites';
 import { openPmWith } from './navigation';
 import { moveOptions } from './reorder';
 import { openCreateRoomSheet, openCreateSectionSheet, openInviteSheet } from './sheets/store';
+import { hasRoomIntegrations } from '@/features/settings/room/integrations';
 import { openRoomSettings, openSpaceProfile, openSpaceSettings } from './links';
 
 /**
@@ -195,7 +197,7 @@ export function spaceMenuEntries(spaceId: string, variant: 'rail' | 'header'): A
     danger: true,
     onSelect: () => void leaveSpaceFlow(spaceId),
   };
-  if (variant === 'rail') return [invite, spaceProfile, bridgePrivacy, settings, markRead, copyId, leave];
+  if (variant === 'rail') return [invite, spaceProfile, bridgePrivacy, settings, markRead, ...spacePlaceEntries(spaceId), copyId, leave];
   return [
     invite,
     spaceProfile,
@@ -239,7 +241,8 @@ export function channelMenuEntries(spaceId: string, roomId: string): ActionSheet
   return [
     ab.canInvite && { key: 'invite', label: t('space.inviteMembers'), icon: 'fa-user-plus', onSelect: () => openInviteSheet(spaceId) },
     // Manage Roles opens it too: room permission overrides live there (the web's rule).
-    (ab.canManageRooms || ab.canManageRoles) && {
+    // Manage Webhooks alone does too, for Integrations.
+    (ab.canManageRooms || ab.canManageRoles || hasRoomIntegrations(spaceId, room)) && {
       key: 'settings',
       label: t('space.roomSettings'),
       icon: 'fa-gear',

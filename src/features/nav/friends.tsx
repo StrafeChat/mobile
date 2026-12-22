@@ -20,7 +20,7 @@ import { auth } from '@web/stores/auth';
 import { confirmDialog } from '@web/stores/confirmDialog';
 import { popoverSubjectFromParticipant } from '@web/lib/userProfilePopoverHelpers';
 import { useSolid } from '@/bridge/solid';
-import { deepEqual, playingLabel, useDerived, usePresence, useRelationship } from '@/data';
+import { deepEqual, listeningLabel, playingLabel, useDerived, usePresence, useRelationship } from '@/data';
 import { presentProfileSheet } from '@/platform/presenters';
 import { useTheme } from '@/theme';
 import {
@@ -155,6 +155,8 @@ const PersonRow = memo(function PersonRow({
         </Text>
         {line.playing ? (
           <SentenceWithName sentence={playingLabel} name={line.playing} />
+        ) : line.listening ? (
+          <SentenceWithName sentence={listeningLabel} name={line.listening} />
         ) : (
           <Text variant="caption" numberOfLines={1}>
             {subtitle}

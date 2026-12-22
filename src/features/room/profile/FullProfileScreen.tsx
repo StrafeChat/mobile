@@ -15,9 +15,7 @@ import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUserMutuals } from '@web/api/users';
-import { getUserConnections, type ShownConnection } from '@web/api/connections';
 import { MessageBody } from '@/features/chat/body/MessageBody';
-import { openLink } from '../links';
 import { createPM } from '@web/api/rooms';
 import { putRelationship, removeRelationship, unblockUser } from '@web/api/relationships';
 import { authorizeUrl, getPublicApplication } from '@web/api/developers';
@@ -53,6 +51,7 @@ import { copyText, errorMessage } from '../util';
 import { BioView } from './BioView';
 import { IdentityBlock } from './IdentityBlock';
 import { ProfileActivity } from './ProfileActivity';
+import { ProfileConnections } from './ProfileConnections';
 import { RecentActivityTab, useRecentActivity } from './RecentActivity';
 import { openSettings } from '@/features/settings/navigation';
 import { ProfileArt } from './ProfileArt';
@@ -121,11 +120,9 @@ export function FullProfileScreen() {
   const [mutualError, setMutualError] = useState(false);
   const [mutualLoading, setMutualLoading] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [connections, setConnections] = useState<ShownConnection[]>([]);
   useEffect(() => { setTab('profile'); setMutualTab('spaces'); }, [userId]);
   useEffect(() => {
-    let live = true; setConnections([]); setMutual({ spaces: [], friends: [] }); setMutualError(false);
-    void getUserConnections(userId).then((data) => { if (live) setConnections(data.connections); }).catch(() => undefined);
+    let live = true; setMutual({ spaces: [], friends: [] }); setMutualError(false);
     if (userId !== me) {
       setMutualLoading(true);
       void getUserMutuals(userId).then((data) => { if (live) setMutual(data); }).catch(() => { if (live) setMutualError(true); }).finally(() => { if (live) setMutualLoading(false); });
@@ -355,9 +352,7 @@ export function FullProfileScreen() {
               <SectionLabel>{t('settings.profile.bio')}</SectionLabel>
               {subject.bio?.trim() ? <BioView source={subject.bio.trim()} /> : <Text tone="muted">{t('profile.noBio')}</Text>}
             </View>
-            {connections.length ? <ListSection title={t('connections.title')}>
-              {connections.map((connection, index) => <ListRow key={`${connection.provider}:${index}`} title={connection.name} subtitle={connection.verified ? t('connections.verified') : t('connections.notVerified')} icon={connection.provider === 'domain' ? 'globe' : connection.provider} onPress={connection.url ? () => openLink(connection.url!) : undefined} />)}
-            </ListSection> : null}
+            <ProfileConnections userId={subject.userId} />
             </> : null}
             {activeTab === 'activity' ? (
               <RecentActivityTab

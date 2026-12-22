@@ -19,6 +19,7 @@ export * from './constants';
 export * from './derived';
 export * from './me';
 export * from './spaces';
+export * from './spaceLayout';
 export * from './rooms';
 export * from './spaceRoomTree';
 export * from './spaceRoomList';

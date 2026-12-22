@@ -58,6 +58,8 @@ import { initRelationshipHandlers } from '@web/stores/relationships';
 import { initRoomHandlers, removeRoom, rooms } from '@web/stores/rooms';
 import { initSpaceMembersHandlers, markSpaceMembersStale } from '@web/stores/spaceMembers';
 import { initSpaceHandlers, spaces } from '@web/stores/spaces';
+import { spaceFolders } from '@web/stores/spaceFolders';
+import { initSpaceLayoutSync, loadSpaceLayout } from '@web/stores/spaceLayoutSync';
 import { stargate } from '@web/stores/stargate';
 import { initTypingHandler } from '@web/stores/typing';
 import { initUserProfileHandler } from '@web/stores/userProfile';
@@ -249,6 +251,9 @@ function registerGatewayHandlers(): void {
   initSpaceMembersHandlers();
   initUserProfileHandler();
   initConnectionsHandler();
+  // The rail's order and folders: USER_SPACE_LAYOUT_UPDATE from the account's other clients, and
+  // saving what is changed here.
+  initSpaceLayoutSync();
   initE2EESyncHandlers();
   initCustomEmojiHandlers();
   initRoomNotifySettingsHandler();
@@ -287,6 +292,8 @@ function handleReady(payload: ReadyPayload): void {
   knownSpaceIds = untrack(spaceIdSet);
   // Custom emoji are not in READY; one fetch per connection (membership may have changed).
   void loadCustomEmojis();
+  // The spaces list's arrangement is the account's, shared by every client.
+  void loadSpaceLayout();
   // Member lists are cached per connection; whatever changed while down was not seen.
   markSpaceMembersStale();
   // ...including a co-member's game ending: drop the games only those lists vouched for.
@@ -302,6 +309,13 @@ function handleReady(payload: ReadyPayload): void {
 // ---- the session ----------------------------------------------------------------------------------
 
 function sessionEffects(): void {
+  // A space left (or taken down) leaves its folder too (SpaceBar's prune).
+  createEffect(() => {
+    if (!spaces.hydrated) return;
+    const known = new Set(spaces.spaces.map((s) => s.id));
+    if (known.size > 0) untrack(() => spaceFolders.prune(known));
+  });
+
   // Connected while there is a token.
   createEffect(() => {
     const token = auth.token;

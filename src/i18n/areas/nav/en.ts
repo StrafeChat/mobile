@@ -36,4 +36,5 @@ export default {
   viewProfile: 'View profile',
   waiting_one: '{{count}} new notification',
   waiting_other: '{{count}} new notifications',
+  themesNoCss: "The mobile app uses a theme's colours. Themes with their own CSS look complete on the web and desktop apps.",
 };

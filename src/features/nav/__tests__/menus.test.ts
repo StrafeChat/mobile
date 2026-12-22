@@ -101,14 +101,14 @@ afterEach(() => {
 describe('space menu', () => {
   test('a plain member: their space profile, mark read, copy id, leave on the rail; report and leave in the header', () => {
     seedSpace();
-    expect(keys(spaceMenuEntries('s1', 'rail'))).toEqual(['space-profile', 'bridge-privacy', 'mark-read', 'copy-id', 'leave']);
+    expect(keys(spaceMenuEntries('s1', 'rail'))).toEqual(['space-profile', 'bridge-privacy', 'mark-read', 'folder-new', 'copy-id', 'leave']);
     expect(keys(spaceMenuEntries('s1', 'header'))).toEqual(['space-profile', 'bridge-privacy', '---', 'mark-read', 'copy-id', '---', 'report', 'leave']);
     expect(item(spaceMenuEntries('s1', 'rail'), 'mark-read').disabled).toBe(false);
   });
 
   test('the owner can invite and manage, and never leaves', () => {
     seedSpace({ owner: true });
-    expect(keys(spaceMenuEntries('s1', 'rail'))).toEqual(['invite', 'space-profile', 'bridge-privacy', 'settings', 'mark-read', 'copy-id']);
+    expect(keys(spaceMenuEntries('s1', 'rail'))).toEqual(['invite', 'space-profile', 'bridge-privacy', 'settings', 'mark-read', 'folder-new', 'copy-id']);
     expect(keys(spaceMenuEntries('s1', 'header'))).toEqual(['invite', 'space-profile', 'bridge-privacy', 'settings', 'create-room', 'create-section', '---', 'mark-read', 'copy-id']);
   });
 

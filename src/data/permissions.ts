@@ -318,6 +318,7 @@ export type MessageAction =
   | 'copyId'
   | 'copyLink'
   | 'reply'
+  | 'forward'
   | 'publish'
   | 'createThread'
   | 'pin'
@@ -342,7 +343,7 @@ export function messageActions(
   >,
   currentUserId: string | null | undefined,
   gates: Pick<RoomGates, 'canReact' | 'canReply' | 'canPin' | 'canDeleteOthers' | 'canOfferCreateThread'> & Partial<Pick<RoomGates, 'canManageMessages'>>,
-  extra: { canBlockBridged?: boolean; announcement?: boolean } = {},
+  extra: { canBlockBridged?: boolean; announcement?: boolean; canForward?: boolean } = {},
 ): MessageAction[] {
   if (msg.system_type) return [];
   const own = !msg.webhook_id && !!currentUserId && msg.sender_id === currentUserId;
@@ -350,6 +351,7 @@ export function messageActions(
   if (gates.canReact) out.push('addReaction');
   out.push('copyText', 'copyId', 'copyLink');
   if (gates.canReply) out.push('reply');
+  if (extra.canForward) out.push('forward');
   // An announcement room's message not yet published: your own with Send Messages, anyone's
   // with Manage Messages (the web's Publish).
   const published = ((msg.flags ?? 0) & (MESSAGE_FLAGS.PUBLISHED | MESSAGE_FLAGS.IS_CROSSPOST)) !== 0;

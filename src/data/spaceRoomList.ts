@@ -137,6 +137,8 @@ export interface ChannelRowView {
   e2ee: boolean;
   /** Lock badge in the muted colour: @everyone is denied View (own or synced overrides). */
   isPrivate: boolean;
+  /** An announcement room: a megaphone instead of its hash. */
+  announcement: boolean;
   muted: boolean;
   /** Text channels only; 0 for the room on screen. */
   unread: number;
@@ -172,6 +174,7 @@ export function channelRowView(spaceId: string, roomId: string, onScreenRoomId: 
     type: room.type,
     isVoice,
     e2ee: room.e2ee_enabled === true,
+    announcement: room.announcement === true,
     isPrivate: isRoomPrivate(room, spaces.spaceRoomsBySpaceId[spaceId], sp?.everyone_role_id),
     muted,
     unread,

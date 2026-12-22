@@ -16,14 +16,15 @@
  * Read with useSolid(() => composerFor(roomId)); change through the functions below.
  */
 import { createStore, produce } from 'solid-js/store';
+import { settings } from '@web/stores/settings';
 
 export interface ComposerRoomState {
   /** The message being replied to. */
   replyTo: string | null;
   /**
-   * Ping the replied-to author (Discord's reply mention toggle). Kept for the message actions'
-   * API; the wire format has no reply ping yet (sendMessage takes no such flag and the server
-   * never mentions a reply's author), so the composer does not offer a switch for it.
+   * Notify the replied-to author (Discord's reply mention switch): starts as the "Mention people
+   * when you reply" setting. The composer offers and sends it only where it does something
+   * (useReplyTarget's `canMention`).
    */
   replyMention: boolean;
   /** The message being edited; the composer shows its text and saves instead of sending. */
@@ -94,7 +95,7 @@ function update(roomId: string, fn: (s: ComposerRoomState) => void): void {
 }
 
 /** Reply to `messageId` (ends an edit in progress; the draft stays). */
-export function startReply(roomId: string, messageId: string, mention = true): void {
+export function startReply(roomId: string, messageId: string, mention = settings.replyMention): void {
   update(roomId, (s) => {
     s.replyTo = messageId;
     s.replyMention = mention;
@@ -181,10 +182,13 @@ export function clearAfterSend(roomId: string): void {
  * A send failed: put the text and the reply target back (unless something new was typed in
  * the meantime, which is kept rather than overwritten) and say why.
  */
-export function restoreAfterFailedSend(roomId: string, failed: { text: string; replyTo: string | null }, message: string): void {
+export function restoreAfterFailedSend(roomId: string, failed: { text: string; replyTo: string | null; replyMention: boolean }, message: string): void {
   update(roomId, (s) => {
     if (s.draft.trim() === '') s.draft = failed.text;
-    if (s.replyTo === null && s.editing === null) s.replyTo = failed.replyTo;
+    if (s.replyTo === null && s.editing === null) {
+      s.replyTo = failed.replyTo;
+      s.replyMention = failed.replyMention;
+    }
     s.sendError = message;
   });
 }

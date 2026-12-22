@@ -147,6 +147,15 @@
     },
     "test-exclude": {
       "glob": "^14.0.9"
+    },
+    "simple-plist": {
+      "plist": "^5.0.1"
+    },
+    "jsdom": {
+      "parse5": "^8.1.1"
+    },
+    "@types/jsdom": {
+      "parse5": "^8.1.1"
     }
   }
 }

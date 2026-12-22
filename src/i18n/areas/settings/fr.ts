@@ -199,4 +199,6 @@ export default {
     loadFailed: 'Impossible de charger votre profil dans cet espace',
     editMain: 'Modifier le profil principal',
   },
+  webhooksTitle: "Webhooks",
+  connectionsReturn: "La connexion s'ouvre dans le navigateur. Revenez ici une fois terminée.",
 };
