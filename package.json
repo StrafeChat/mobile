@@ -1,7 +1,7 @@
 {
   "name": "strafe-mobile",
   "main": "index.ts",
-  "version": "0.5.6-beta.1",
+  "version": "0.6.0",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo/ui": "~57.0.22",
