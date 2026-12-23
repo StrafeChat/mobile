@@ -1,0 +1,1 @@
+Add bots that run on other Strafe instances: they show up in Discover, and the app tells you where a bot runs and what that instance will receive before you add it. Bot install links in chat now open in the app. Fixed: "Add to Space" in a bot's menu did nothing.

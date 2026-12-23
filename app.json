@@ -2,7 +2,7 @@
   "expo": {
     "name": "Strafe",
     "slug": "strafe",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "strafe",
@@ -10,7 +10,7 @@
     "backgroundColor": "#191b20",
     "ios": {
       "bundleIdentifier": "chat.strafe.mobile",
-      "buildNumber": "19",
+      "buildNumber": "20",
       "supportsTablet": true,
       "icon": "./assets/images/icon.png",
       "infoPlist": {
@@ -58,7 +58,7 @@
     },
     "android": {
       "package": "chat.strafe.mobile",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "backgroundColor": "#1b2b26",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -174,7 +174,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "extra": {
-      "releaseVersion": "0.6.0"
+      "releaseVersion": "0.6.1"
     }
   }
 }
