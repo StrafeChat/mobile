@@ -9,8 +9,8 @@
  *   native report sheet (overrides/components/ReportDialog.ts);
  * - "Copy username" / "Copy user ID" write through `navigator.clipboard`, which ./clipboard
  *   installs on expo-clipboard before the builders can run;
- * - "Add to space" (bots) opens the consent screen through lib/openWindow, which goes to the
- *   app's own OAuth screen via desktop/native's openPopupWindow;
+ * - "Add to space" (bots) calls stores/botInstall's openBotInstall, overridden to push the
+ *   app's own consent screen (overrides/stores/botInstall.ts);
  * - "Block" confirms through stores/confirmDialog, which the app's host renders.
  *
  * The items they return are presented with presentActionSheet (src/platform/presenters/

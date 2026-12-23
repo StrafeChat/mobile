@@ -15,15 +15,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@web/i18n/t';
 import { joinDiscoverSpace, listDiscoverBots, listDiscoverSpaces, listDiscoverThemes, type DiscoverEntry } from '@web/api/discover';
 import { getSpace } from '@web/api/spaces';
+import { openBotInstall } from '@web/stores/botInstall';
 import { addOrUpdateSpace } from '@web/stores/spaces';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
 import { useSpaceIds } from '@/data';
 import { useTheme } from '@/theme';
 import { Avatar, Banner, Button, EmptyState, Header, Icon, SearchInput, SegmentedControl, Spinner, Text, withAlpha } from '@/ui';
-import { goBack, goToSpace, openBotInstall } from '../navigation';
+import { goBack, goToSpace } from '../navigation';
 import { SpaceIcon } from '../SpaceIcon';
 import { ThemeListingCard } from './ThemeListingCard';
-import { hasRemoteListings, isJoinedListing, visibleListings, type DiscoverScope, type DiscoverTab } from './model';
+import { botCardClientId, hasRemoteListings, isJoinedListing, visibleListings, type DiscoverScope, type DiscoverTab } from './model';
 
 interface Loadable {
   loading: boolean;
@@ -133,6 +134,14 @@ const BotCard = memo(function BotCard({ entry }: { entry: DiscoverEntry }) {
               @{bot.bot.username}
             </Text>
           ) : null}
+          {bot.origin_domain ? (
+            <View style={styles.inline} accessibilityLabel={t('discover.runsOn', { domain: bot.origin_domain })} accessible>
+              <Icon name="fa-globe" size={10} tone="primary" />
+              <Text variant="caption" tone="primary" numberOfLines={1} style={styles.flex}>
+                {bot.origin_domain}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
       {entry.tagline || bot.description ? (
@@ -152,7 +161,7 @@ const BotCard = memo(function BotCard({ entry }: { entry: DiscoverEntry }) {
         icon="fa-plus"
         size="sm"
         fullWidth
-        onPress={() => openBotInstall(bot.application_id)}
+        onPress={() => openBotInstall({ clientId: botCardClientId(bot) })}
         accessibilityLabel={`${t('discover.addBot')}: ${name}`}
       />
     </View>
@@ -192,7 +201,7 @@ export function DiscoverScreen() {
   }, [load]);
 
   const current = tab === 'spaces' ? spaceList : tab === 'bots' ? botList : themeList;
-  const anyRemote = hasRemoteListings(spaceList.data);
+  const anyRemote = hasRemoteListings(current.data);
   const visible = useMemo(() => visibleListings(current.data, tab, scope, query), [current.data, tab, scope, query]);
   const columns = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
 
@@ -238,7 +247,7 @@ export function DiscoverScreen() {
     <View style={styles.controls}>
       <Text tone="muted">{tab === 'themes' ? t('discover.themes.subtitle') : t('discover.subtitle')}</Text>
       {tab === 'themes' ? <Text variant="caption">{t('mobile.nav.themesNoCss')}</Text> : null}
-      {tab === 'spaces' && anyRemote ? (
+      {anyRemote ? (
         <SegmentedControl<DiscoverScope>
           value={scope}
           onChange={setScope}
@@ -276,7 +285,7 @@ export function DiscoverScreen() {
           data={current.failed ? [] : visible}
           numColumns={columns}
           renderItem={renderItem}
-          keyExtractor={(e) => (e.space ? `s:${e.space.origin_domain ?? ''}:${e.space.id}` : e.theme ? `t:${e.id}` : `b:${e.bot?.application_id ?? e.id}`)}
+          keyExtractor={(e) => (e.space ? `s:${e.space.origin_domain ?? ''}:${e.space.id}` : e.theme ? `t:${e.id}` : `b:${e.bot ? botCardClientId(e.bot) : e.id}`)}
           getItemType={(e) => (e.space ? 'space' : e.theme ? 'theme' : 'bot')}
           extraData={`${joining}:${mine.size}`}
           ListHeaderComponent={header}

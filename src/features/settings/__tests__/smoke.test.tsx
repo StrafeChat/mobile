@@ -205,6 +205,17 @@ describe('user settings screens render', () => {
   it('oauth consent', async () => {
     params.mockReturnValue({ client_id: 'A1', scope: 'bot identify' });
     await shows(<OAuthAuthorizeScreen />, 'Add Robo to a space');
+    expect(screen.queryByText(/^This bot runs on/)).toBeNull();
+    params.mockReturnValue({});
+  });
+  it('oauth consent says where a bot of another instance runs', async () => {
+    const { getAuthorizeInfo } = jest.requireMock('@web/api/developers') as { getAuthorizeInfo: jest.Mock };
+    const info = await getAuthorizeInfo({ client_id: 'A1' });
+    getAuthorizeInfo.mockClear();
+    getAuthorizeInfo.mockResolvedValueOnce({ ...info, home_domain: 'bots.example' });
+    params.mockReturnValue({ client_id: '55@bots.example', scope: 'bot' });
+    await shows(<OAuthAuthorizeScreen />, 'This bot runs on bots.example');
+    expect(getAuthorizeInfo.mock.calls[0]![0].client_id).toBe('55@bots.example');
     params.mockReturnValue({});
   });
 });

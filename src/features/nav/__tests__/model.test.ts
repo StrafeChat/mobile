@@ -12,7 +12,7 @@ import { sroom } from '@/data/testing/fixtures';
 import { inviteCodeFromAnyInput } from '../invites';
 import { reorderBody, scopeIds, scopeOf, stepOrder } from '../reorder';
 import { friendSections, friendSubtitle, hasAnyRelationship, incomingCount, normalizeHandle } from '../friendsModel';
-import { hasRemoteListings, isJoinedListing, matchesDiscover, visibleListings } from '../discover/model';
+import { botCardClientId, hasRemoteListings, isJoinedListing, matchesDiscover, visibleListings } from '../discover/model';
 import { greetingKey } from '../HomeLanding';
 import { railItems, viewingRoomFor } from '../rail/SpaceRail';
 import { notificationRows, spaceIdFromHref } from '../notifications/NotificationsPanel';
@@ -173,6 +173,15 @@ describe('discover', () => {
     expect(visibleListings([local, remote], 'spaces', 'all', '')).toEqual([local, remote]);
     expect(hasRemoteListings([local])).toBe(false);
     expect(hasRemoteListings([local, remote])).toBe(true);
+  });
+
+  test('bots from other instances: scoped like spaces, added as id@domain', () => {
+    const remoteBot = listing({ kind: 'bot', bot: { application_id: '55', origin_domain: 'b.example', name: 'Faraway' } });
+    expect(hasRemoteListings([bot])).toBe(false);
+    expect(hasRemoteListings([bot, remoteBot])).toBe(true);
+    expect(visibleListings([bot, remoteBot], 'bots', 'local', '')).toEqual([bot]);
+    expect(botCardClientId(bot.bot!)).toBe('app');
+    expect(botCardClientId(remoteBot.bot!)).toBe('55@b.example');
   });
 
   test('a remote card is never "already joined" by its origin id', () => {

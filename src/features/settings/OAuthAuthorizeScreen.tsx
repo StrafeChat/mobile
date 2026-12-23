@@ -4,7 +4,8 @@
  * code that opens /oauth2/authorize (desktop/native's openPopupWindow routes it here).
  *
  * The server validated the request and is the authority; this shows who is asking for what,
- * lets you pick the space and narrow the permissions for a bot, and posts the approval. A
+ * lets you pick the space and narrow the permissions for a bot, and posts the approval. A bot of
+ * another instance (`client_id=id@domain`) also shows where it runs and what goes there. A
  * redirect after approving (or cancelling) leaves the app for the requesting application, as
  * the browser would.
  */
@@ -12,13 +13,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { t } from '@web/i18n/t';
-import { isApiError } from '@web/api/ApiError';
 import { authorize, getAuthorizeInfo, scopeKey, type AuthorizeInfo, type AuthorizeQuery, type OAuthScope } from '@web/api/developers';
+import { describeAuthorizeError } from '@web/lib/oauthErrors';
 import { andPerms, hasAnyPerm, hasPerm, orPerms, parsePerm, PermAdministrator, SPACE_ROLE_PERM_ROWS, togglePerm, toWire, type PermInput } from '@web/lib/spacePermissions';
 import { setSelectedSpaceId, openNav } from '@/shell/state';
 import { useMe } from '@/data';
 import { useTheme } from '@/theme';
-import { Avatar, Button, Checkbox, EmptyState, Icon, ListSection, Select, Spinner, Text, withAlpha, type AvatarUser } from '@/ui';
+import { Avatar, Banner, Button, Checkbox, EmptyState, Icon, ListSection, Select, Spinner, Text, withAlpha, type AvatarUser } from '@/ui';
 import { FormCard, Note, SettingItem } from './components/rows';
 import { SettingsScreen } from './components/SettingsScreen';
 import { useLocale } from './hooks/useLocale';
@@ -45,16 +46,6 @@ type Params = {
   code_challenge?: string;
   code_challenge_method?: string;
 };
-
-/** The web's describeError for consent failures. */
-export function describeConsentError(e: unknown): string {
-  if (isApiError(e)) {
-    if (e.message === 'access_denied' && e.description?.includes('private')) return t('oauth.botPrivate');
-    if (e.description) return e.description;
-    if (e.message === 'invalid_scope' || e.message === 'invalid_client') return t('oauth.invalidRequest');
-  }
-  return t('oauth.failed');
-}
 
 /** Requested bits the viewer may grant in a space (Administrator grantable = all). Through
  * permBits: bits 31 and up (Manage Webhooks, Masquerade) do not survive 32-bit `&`. */
@@ -131,7 +122,7 @@ export function OAuthAuthorizeScreen() {
           setSpaceId(list.find((s) => s.id === params.space_id)?.id ?? list[0]?.id ?? '');
         }
       })
-      .catch((e) => live && setLoadError(describeConsentError(e)));
+      .catch((e) => live && setLoadError(describeAuthorizeError(e)));
     return () => {
       live = false;
     };
@@ -177,7 +168,7 @@ export function OAuthAuthorizeScreen() {
       }
       setInstalled({ spaceId: res.space_id ?? spaceId, spaceName: selected?.name ?? '' });
     } catch (e) {
-      setError(describeConsentError(e));
+      setError(describeAuthorizeError(e));
     } finally {
       setBusy(false);
     }
@@ -269,6 +260,17 @@ export function OAuthAuthorizeScreen() {
       {wantsBot
         ? header(t('oauth.botTitle', { bot: botName }), info.bot?.avatar || info.application.icon, botName, info.bot ?? info.application.id)
         : header(t('oauth.title', { app: appName }), info.application.icon, appName)}
+
+      {/* That instance gets its own copy of what the bot can see: say so before the choice. */}
+      {info.home_domain ? (
+        <Banner
+          icon="globe"
+          title={t('oauth.botHome', { domain: info.home_domain })}
+          message={t('oauth.botHomeHint')}
+          style={{ marginHorizontal: 16, marginBottom: 16 }}
+          testID="oauth-bot-home"
+        />
+      ) : null}
 
       {wantsBot ? (
         <>

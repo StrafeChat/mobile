@@ -13,8 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { createPM } from '@web/api/rooms';
 import { setMemberSpaceRoles } from '@web/api/spaces';
-import { authorizeUrl, getPublicApplication } from '@web/api/developers';
-import { openAppWindow } from '@web/lib/openWindow';
+import { openBotInstall } from '@web/stores/botInstall';
 import { sendMessage } from '@web/stores/messages';
 import { addOrUpdateRoom } from '@web/stores/rooms';
 import { openUserProfileFullModal, type UserProfileFullSubject } from '@web/stores/userProfileFullModal';
@@ -49,6 +48,7 @@ import { MessageBody } from '@/features/chat';
 import { copyText, errorMessage } from '../util';
 import { openSafetyScreen } from '../navigation';
 import { presentNicknameSheet } from '../nicknameSheet';
+import { useAddableBot } from './addBot';
 import { IdentityBlock } from './IdentityBlock';
 import { ProfileActivity } from './ProfileActivity';
 import { ProfileConnections } from './ProfileConnections';
@@ -77,25 +77,6 @@ export function BirthdayFact({ birthday }: { birthday?: string }) {
       <Text>{label}</Text>
     </View>
   );
-}
-
-/** A bot's "Add to Space", shown once its application resolves as public with a bot. */
-function useBotInstallable(userId: string | undefined, bot: boolean | undefined): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    setOk(false);
-    if (!userId || !bot) return;
-    let live = true;
-    getPublicApplication(userId)
-      .then((app) => {
-        if (live) setOk(!!app?.has_bot && !!app?.bot_public);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [userId, bot]);
-  return ok;
 }
 
 function RolesSection({ subject, ctx }: { subject: UserProfilePopoverSubject; ctx: SpaceMemberRoleEditContext | null }) {
@@ -312,7 +293,7 @@ export function ProfileSheetHost() {
   const last = useRef(live);
   if (live.subject) last.current = live;
   const { subject, viewerId, onMessageUser, ctx } = last.current;
-  const botInstallable = useBotInstallable(subject?.userId, subject?.bot);
+  const addableBot = useAddableBot(subject);
   const spaceId = subject?.spaceId;
   const canEditNickname = useCanEditNickname(spaceId, subject?.userId);
   // Live, by user id: the game comes and goes while the sheet is open.
@@ -403,7 +384,7 @@ export function ProfileSheetHost() {
   );
 
   const aboutMe = subject.aboutMe?.trim();
-  const hasDetails = playing || botInstallable || !!aboutMe || !!formatBirthday(subject.birthday) || !!ctx || !!subject.spaceRoles?.length || !!subject.joinedAtLabel;
+  const hasDetails = playing || !!addableBot || !!aboutMe || !!formatBirthday(subject.birthday) || !!ctx || !!subject.spaceRoles?.length || !!subject.joinedAtLabel;
 
   return (
     <Sheet open={open && !!live.subject} onClose={close} scrollable padded={false} testID="profile-sheet">
@@ -468,13 +449,13 @@ export function ProfileSheetHost() {
             ) : null}
             {hasDetails ? <Divider /> : null}
             <ProfileActivity userId={subject.userId} />
-            {botInstallable ? (
+            {addableBot ? (
               <Button
                 title={t('profile.addToSpace')}
                 icon="plus"
                 fullWidth
                 onPress={() => {
-                  openAppWindow(authorizeUrl({ clientId: subject.userId, scopes: ['bot'] }));
+                  openBotInstall({ clientId: addableBot });
                   close();
                 }}
               />

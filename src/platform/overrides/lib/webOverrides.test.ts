@@ -21,6 +21,7 @@ jest.mock('@web/stores/instance', () => ({
 jest.mock('@web/stores/relationships', () => ({ RelType: { None: 0, Friend: 1, Blocked: 2, IncomingRequest: 3, OutgoingRequest: 4 }, relationshipType: () => 0 }));
 jest.mock('@web/api/relationships', () => ({ putRelationship: jest.fn(), blockUser: jest.fn(), unblockUser: jest.fn() }));
 jest.mock('@web/api/developers', () => ({ authorizeUrl: () => '/oauth2/authorize' }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@web/lib/openWindow', () => ({ openAppWindow: jest.fn() }));
 jest.mock('@web/lib/spacePermissions', () => ({ memberHighestRolePosition: () => 0 }));
 jest.mock('@web/i18n/index', () => jest.requireActual('../i18n/index'));

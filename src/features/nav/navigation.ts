@@ -76,15 +76,6 @@ export function openInvite(code: string): void {
   pushRoute(`/invite/${encodeURIComponent(code)}`);
 }
 
-/**
- * The OAuth consent screen that installs a bot (settings area's /oauth2/authorize), with the
- * query the web's authorizeUrl builds - minus the origin, which the app does not need.
- */
-export function openBotInstall(applicationId: string): void {
-  const params = new URLSearchParams({ response_type: 'code', client_id: applicationId, scope: 'bot' });
-  pushRoute(`/oauth2/authorize?${params.toString()}`);
-}
-
 /** Open (creating if needed) a 1:1 PM with someone and show it. */
 export async function openPmWith(userId: string): Promise<void> {
   try {

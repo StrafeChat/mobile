@@ -13,6 +13,7 @@ import * as Clipboard from 'expo-clipboard';
 import { t } from '@web/i18n/t';
 import { createPM } from '@web/api/rooms';
 import { translateCaughtApiError } from '@web/lib/formatApiError';
+import { botInstallFromUrl, openBotInstall } from '@web/stores/botInstall';
 import { addOrUpdateRoom } from '@web/stores/rooms';
 import { jumpToMessage, loadMessages, messages } from '@web/stores/messages';
 import { isExternalLink, requestOpenExternalLink } from '@web/stores/externalLink';
@@ -162,13 +163,18 @@ export async function openRoomLink(link: RoomLink, fromLinkRoom = false): Promis
  * Follow a link from a message. A link to a room or message here - or on another instance, for
  * a room mirrored here - opens in the app; other external links go through the web's guard (a
  * trusted domain opens straight away, anything else asks first - the room area renders that
- * confirmation); invites open the invite screen; anything else on this instance, the browser.
+ * confirmation); a bot's install link opens the consent screen and an invite the invite screen; anything else on this instance, the browser.
  * `fromLinkRoom`: this is a link room's URL being followed (see openRoomLink).
  */
 export function openMessageLink(href: string, fromLinkRoom = false): void {
   const room = roomLinkFromUrl(href);
   if (room) {
     void openRoomLink(room, fromLinkRoom);
+    return;
+  }
+  const install = botInstallFromUrl(href);
+  if (install) {
+    openBotInstall(install);
     return;
   }
   if (isExternalLink(href)) {

@@ -18,8 +18,7 @@ import { getUserMutuals } from '@web/api/users';
 import { MessageBody } from '@/features/chat/body/MessageBody';
 import { createPM } from '@web/api/rooms';
 import { putRelationship, removeRelationship, unblockUser } from '@web/api/relationships';
-import { authorizeUrl, getPublicApplication } from '@web/api/developers';
-import { openAppWindow } from '@web/lib/openWindow';
+import { openBotInstall } from '@web/stores/botInstall';
 import { addOrUpdateRoom } from '@web/stores/rooms';
 import { RelType, removeRelationshipLocally } from '@web/stores/relationships';
 import { closeUserProfileFullModal, userProfileFullModal, type UserProfileFullSubject } from '@web/stores/userProfileFullModal';
@@ -48,6 +47,7 @@ import {
 } from '@/ui';
 import { backToShell, goBack, messageUser, openSafetyScreen, openProfileScreen } from '../navigation';
 import { copyText, errorMessage } from '../util';
+import { useAddableBot } from './addBot';
 import { BioView } from './BioView';
 import { IdentityBlock } from './IdentityBlock';
 import { ProfileActivity } from './ProfileActivity';
@@ -79,22 +79,6 @@ function MutualFriendRow({ userId }: { userId: string }) {
   const rel = useRelationship(userId); const user = rel?.user;
   const name = user?.display_name || user?.username || userId;
   return <ListRow title={name} subtitle={user?.username} leading={<Avatar user={user ?? userId} name={name} uri={user?.avatar} size="lg" />} chevron onPress={() => openProfileScreen(userId)} />;
-}
-
-function useBotApp(userId: string, bot: boolean | undefined): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    setOk(false);
-    if (!bot) return;
-    let live = true;
-    getPublicApplication(userId)
-      .then((app) => live && setOk(!!app?.has_bot && !!app?.bot_public))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [userId, bot]);
-  return ok;
 }
 
 export function FullProfileScreen() {
@@ -136,7 +120,7 @@ export function FullProfileScreen() {
   /** The Activity tab: someone playing now or with recent games, and always one's own. */
   const showActivityTab = !subject?.bot && !subject?.deleted && (!!playingNow || (recent?.games.length ?? 0) > 0 || (userId === me && !!recentApplies));
   const activeTab = tab === 'activity' && !showActivityTab ? 'profile' : tab;
-  const botInstallable = useBotApp(userId, subject?.bot);
+  const addableBot = useAddableBot(subject);
   const [busy, setBusy] = useState<string | null>(null);
 
   // The hand-over is for this screen only; leaving it clears the store.
@@ -327,12 +311,12 @@ export function FullProfileScreen() {
                 <Button title={t('voice.startCall')} icon="phone" size="sm" variant="secondary" loading={busy === 'call'} onPress={() => void call()} />
               ) : null}
               {friendButton()}
-              {botInstallable ? (
+              {addableBot ? (
                 <Button
                   title={t('profile.addToSpace')}
                   icon="plus"
                   size="sm"
-                  onPress={() => openAppWindow(authorizeUrl({ clientId: subject.userId, scopes: ['bot'] }))}
+                  onPress={() => openBotInstall({ clientId: addableBot })}
                 />
               ) : null}
               <IconButton icon="ellipsis" label={t('mobile.ui.moreOptions')} onPress={more} />

@@ -32,6 +32,8 @@ module.exports = {
     'stores/contextMenu': 'src/platform/overrides/stores/contextMenu.ts',
     // A Solid component on the web; openReportDialog presents the native report sheet.
     'components/ReportDialog': 'src/platform/overrides/components/ReportDialog.ts',
+    // "Add to space" opens the consent screen; the web's dialog has no host here.
+    'stores/botInstall': 'src/platform/overrides/stores/botInstall.ts',
     // The profile popover without geometry: a bottom sheet.
     'stores/userProfilePopover': 'src/platform/overrides/stores/userProfilePopover.ts',
     // No window-level key events on a phone.

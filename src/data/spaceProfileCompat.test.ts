@@ -40,6 +40,7 @@ import {
 
 // lib/userContextMenu's "Add to space" opens a window through the desktop shell's native
 // hooks (expo-router, notifications); not under test here.
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@web/lib/openWindow', () => ({ openAppWindow: jest.fn() }));
 
 beforeEach(resetStores);
